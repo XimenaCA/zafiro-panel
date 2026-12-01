@@ -23,7 +23,7 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
   <button class="zp-boton chico">Marcar agotado</button>
 </form>
 <datalist id="zp-catalogo-disp">
-  <?php foreach (zp_catalogo() as $c) : if (($c['stock'] ?? '') === 'outofstock' || !$c['precio']) { continue; } ?>
+  <?php foreach (zp_catalogo() as $c) : if (($c['stock'] ?? '') === 'outofstock' || !$c['precio'] || zp_es_licor($c)) { continue; } ?>
     <option value="<?php echo esc_attr($c['nombre'] . ($c['tamano'] ? ' · ' . $c['tamano'] : '') . ' · #' . $c['id']); ?>"></option>
   <?php endforeach; ?>
 </datalist>

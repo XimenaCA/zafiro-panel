@@ -18,6 +18,22 @@ function zp_guardar_agotados_info($info)
     update_option('zp_agotados', $info, false);
 }
 
+/** Los licores no van en Agotados (no hay lista de proveedores para ellos). */
+function zp_es_licor($c)
+{
+    static $cats = [];
+    $re = '/\b(licor|licores|whisky|whiskey|vodka|ron|tequila|ginebra|gin|champagne|champana|vino|cerveza|baileys|jagermeister|cognac|aguardiente|amaretto|mezcal|brandy|espumoso|sake|buchanan|smirnoff|hennessy)\b/i';
+    if (preg_match($re, remove_accents($c['nombre']))) {
+        return true;
+    }
+    $padre = (int) $c['padre'];
+    if (!isset($cats[$padre])) {
+        $nombres = wp_get_post_terms($padre, 'product_cat', ['fields' => 'names']);
+        $cats[$padre] = is_wp_error($nombres) ? '' : implode(' ', $nombres);
+    }
+    return (bool) preg_match($re, remove_accents($cats[$padre]));
+}
+
 /** Agotados de la página con su información guardada. */
 function zp_agotados_lista()
 {
@@ -27,7 +43,7 @@ function zp_agotados_lista()
     $lista = [];
     $vigentes = [];
     foreach (zp_catalogo() as $c) {
-        if (($c['stock'] ?? '') !== 'outofstock') {
+        if (($c['stock'] ?? '') !== 'outofstock' || zp_es_licor($c)) {
             continue;
         }
         $vigentes[$c['id']] = true;
