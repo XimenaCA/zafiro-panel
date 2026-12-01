@@ -67,7 +67,7 @@ if (!empty($_GET['nuevo'])) :
   <button class="zp-boton chico">Buscar</button>
 </form>
 <?php if ($q !== '') : ?>
-  <?php zp_form('stock'); ?>
+  <?php zp_form('stock', false, 'data-ajax="stock"'); ?>
   <input type="hidden" name="q" value="<?php echo esc_attr($q); ?>">
   <div class="zp-tabla"><table>
     <thead><tr><th>Foto</th><th>Producto</th><th>Tamaño</th><th class="num">Precio</th><th>Disponible</th><th></th></tr></thead>

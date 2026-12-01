@@ -1,5 +1,5 @@
 {
-  "version": "1.9.1",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.9.1",
-  "notas": "Comparar: proveedores y sus listas quedan guardados y precargados."
+  "version": "1.9.2",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.9.2",
+  "notas": "Productos y Agotados guardan sin recargar la pagina."
 }

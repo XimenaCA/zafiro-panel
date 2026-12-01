@@ -16,7 +16,7 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
   <?php endif; ?>
 </div>
 
-<?php zp_form('agotado_agregar', false, 'class="zp-caja zp-fila" style="align-items:flex-end"'); ?>
+<?php zp_form('agotado_agregar', false, 'data-ajax="agregar" class="zp-caja zp-fila" style="align-items:flex-end"'); ?>
   <div style="flex:2;min-width:260px"><label for="zp-ag-prod">Agregar un agotado a mano</label>
     <input id="zp-ag-prod" name="producto" list="zp-catalogo-disp" placeholder="Escriban el perfume y escojan el tamaño…" required></div>
   <div><label for="zp-ag-nota">Nota (opcional)</label><input id="zp-ag-nota" name="nota" placeholder="Ej: llega en enero"></div>
@@ -32,7 +32,7 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
   <div class="zp-caja">No hay perfumes agotados en la página.</div>
 <?php else : ?>
   <?php foreach ($lista as $id => $a) : ?>
-    <?php zp_form('agotado_editar', false, 'id="zp-ag-' . (int) $id . '"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
+    <?php zp_form('agotado_editar', false, 'data-ajax="agotado" id="zp-ag-' . (int) $id . '"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
   <?php endforeach; ?>
   <div class="zp-tabla"><table id="zp-tabla-agotados">
     <thead><tr><th>Producto</th><th>Tamaño</th><th>Agotado desde</th><th>¿Quién lo tiene?</th><th>Nota</th><th>Llegó / editar</th></tr></thead>

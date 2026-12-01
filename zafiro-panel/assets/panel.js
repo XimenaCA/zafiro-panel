@@ -142,6 +142,60 @@
     }
   });
 
+  // Aviso pequeño que desaparece solo
+  function aviso(texto, error) {
+    const d = document.createElement('div');
+    d.className = 'zp-toast' + (error ? ' error' : '');
+    d.textContent = texto;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 3500);
+  }
+
+  // Formularios que guardan sin recargar (Productos y Agotados)
+  document.addEventListener('submit', async (e) => {
+    const f = e.target;
+    if (!f.matches('[data-ajax]')) return;
+    e.preventDefault();
+    const boton = e.submitter;
+    const fd = new FormData(f);
+    if (boton && boton.name) fd.set(boton.name, boton.value);
+    fd.set('zp_ajax', '1');
+    if (boton) boton.disabled = true;
+    try {
+      // getAttribute: f.action devuelve el campo oculto llamado "action", no la dirección
+      const r = await fetch(f.getAttribute('action'), { method: 'POST', body: fd, credentials: 'same-origin' });
+      const res = await r.json();
+      const avisos = res.avisos || [];
+      const error = avisos.some((a) => a[0] === 'error');
+      avisos.forEach((a) => aviso(a[1], a[0] === 'error'));
+      if (!error) despues(f, boton, fd);
+    } catch (err) {
+      aviso('No se pudo guardar. Revisen la conexión.', true);
+    } finally {
+      if (boton) boton.disabled = false;
+    }
+  });
+
+  function despues(f, boton, fd) {
+    const tipo = f.dataset.ajax;
+    if (tipo === 'stock' && boton) {
+      const [id, que] = boton.value.split(':');
+      const td = boton.closest('td');
+      const agotado = que === 'agotado';
+      td.querySelector('.zp-chip').className = 'zp-chip ' + (agotado ? 'rojo' : 'verde');
+      td.querySelector('.zp-chip').textContent = agotado ? 'Agotado' : 'Disponible';
+      boton.value = id + (agotado ? ':disponible' : ':agotado');
+      boton.textContent = agotado ? 'Marcar disponible' : 'Marcar agotado';
+    }
+    if (tipo === 'agotado' && boton && boton.value === 'llego') {
+      const tr = document.querySelector('[form="' + f.id + '"]').closest('tr');
+      if (tr) tr.remove();
+    }
+    if (tipo === 'agregar') {
+      f.reset();
+    }
+  }
+
   // Precios: manda lo elegido en un solo campo
   document.addEventListener('submit', (e) => {
     const f = e.target;
