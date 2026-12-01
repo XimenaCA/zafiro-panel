@@ -19,6 +19,11 @@ $tiene_clave = (bool) get_option('zp_omnisend_clave'); ?>
     <textarea name="marcas_extra" rows="5"><?php echo esc_textarea(get_option('zp_marcas_extra', '')); ?></textarea>
   </div>
   <div class="zp-caja">
+    <h2>Lo que el panel ignora en las listas</h2>
+    <p class="zp-peque">Los licores e Ilmin ya se ignoran. Agreguen otras marcas o palabras, una por renglón o separadas por coma.</p>
+    <textarea name="ignorar" rows="3" placeholder="Ej: australian gold, bronceador"><?php echo esc_textarea(get_option('zp_ignorar', '')); ?></textarea>
+  </div>
+  <div class="zp-caja">
     <h2>Actualizaciones del panel</h2>
     <p class="zp-peque">Versión instalada: <b><?php echo esc_html(ZP_VERSION); ?></b>. Con esta dirección el panel se actualiza solo, sin volver a subir el plugin.</p>
     <label for="zp-update">Dirección de actualizaciones</label>

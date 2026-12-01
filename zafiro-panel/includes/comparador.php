@@ -322,6 +322,37 @@ function zp_agrupar($listas)
     return $out;
 }
 
+/** Lo que el panel ignora en las listas: licores, Ilmin y las palabras que agreguen en Ajustes. */
+function zp_re_licor()
+{
+    static $re = null;
+    if ($re === null) {
+        $base = 'licor|licores|whisky|whiskey|vodka|ron|tequila|ginebra|gin|champagne|champana|vino|cerveza|baileys|jagermeister|cognac|aguardiente|amaretto|mezcal|brandy|espumoso|sake|buchanan|buchanans|smirnoff|hennessy|gordons|coronita|budweiser|stella artois|ilmin';
+        foreach (preg_split('/[\r\n,]+/', (string) get_option('zp_ignorar', '')) as $w) {
+            $w = trim(strtolower(remove_accents($w)));
+            if ($w !== '') {
+                $base .= '|' . preg_quote($w, '/');
+            }
+        }
+        $re = '/\b(' . $base . ')\b/i';
+    }
+    return $re;
+}
+
+/** ¿El texto es de un licor? (los licores no se manejan en el panel) */
+function zp_texto_licor($texto)
+{
+    return (bool) preg_match(zp_re_licor(), remove_accents((string) $texto));
+}
+
+/** Quita los licores de una lista de renglones [['texto', ...], ...]. */
+function zp_sin_licores($items)
+{
+    return array_values(array_filter($items, function ($it) {
+        return !zp_texto_licor($it['texto']);
+    }));
+}
+
 /** Clave fija de un producto (para recordar alertas ignoradas). */
 function zp_clave_ficha($f)
 {

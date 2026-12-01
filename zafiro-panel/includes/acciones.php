@@ -50,7 +50,7 @@ add_action('admin_post_zp_comparar', function () {
             }
         }
         if ($items) {
-            $listas[$prov] = array_merge($listas[$prov] ?? [], $items);
+            $listas[$prov] = array_merge($listas[$prov] ?? [], zp_sin_licores($items));
         }
     }
     if (!$listas) {
@@ -153,7 +153,8 @@ add_action('admin_post_zp_precios_subir', function () {
         zp_aviso('En el archivo no encontré renglones con precio.', 'error');
         zp_volver('precios');
     }
-    zp_guardar('precios_pendiente', ['archivo' => sanitize_file_name($f['name']), 'filas' => zp_cruzar($items)]);
+    zp_guardar('precios_pendiente', ['archivo' => sanitize_file_name($f['name']), 'filas' => ($filas = zp_cruzar($items = zp_sin_licores($items))),
+        'descartados' => count($items) - count($filas)]);
     zp_volver('precios');
 });
 
@@ -414,6 +415,7 @@ add_action('admin_post_zp_ajustes', function () {
         update_option('zp_update_url', $url, false);
         delete_site_transient('zp_ultima_version');
     }
+    update_option('zp_ignorar', sanitize_textarea_field(wp_unslash($_POST['ignorar'] ?? '')), false);
     update_option('zp_marcas_extra', sanitize_textarea_field(wp_unslash($_POST['marcas_extra'] ?? '')), false);
     zp_aviso('Ajustes guardados.');
     zp_volver('ajustes');

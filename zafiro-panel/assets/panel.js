@@ -5,6 +5,35 @@
   const sinTildes = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const precioVenta = (c) => (c <= 500000 ? c + 30000 : c <= 1000000 ? c + 50000 : c + 100000);
 
+  function descartar(tr, si) {
+    tr.dataset.descartado = si ? '1' : '';
+    tr.style.opacity = si ? '.45' : '';
+    const b = tr.querySelector('[data-descartar]');
+    if (b) b.textContent = si ? 'Descartado ✓ (deshacer)' : 'Descartar';
+    const c = tr.querySelector('.zp-marca-fila');
+    if (c && si) c.checked = false;
+  }
+
+  // Barra de abajo en Precios: qué va a pasar al darle "Subir a la página"
+  function resumen() {
+    const r = document.getElementById('zp-resumen');
+    if (!r) return;
+    let subir = 0, escoger = 0, desc = 0;
+    document.querySelectorAll('#zp-tabla-precios tbody tr').forEach((tr) => {
+      if (tr.dataset.descartado === '1') { desc++; return; }
+      const c = tr.querySelector('.zp-marca-fila');
+      const sel = tr.querySelector('.zp-opcion');
+      const busc = tr.querySelector('.zp-buscar-prod');
+      const id = busc && busc.dataset.id ? busc.dataset.id : (sel ? sel.value : '');
+      if (c && c.checked) { if (id && id !== '0') subir++; else escoger++; }
+    });
+    r.textContent = subir + (subir === 1 ? ' precio listo' : ' precios listos') + ' para subir'
+      + (desc ? ' · ' + desc + ' para descartar' : '')
+      + (escoger ? ' · ' + escoger + ' marcados sin escoger producto' : '');
+  }
+  document.addEventListener('DOMContentLoaded', resumen);
+  setTimeout(resumen, 0);
+
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (t.matches('[data-quitar]')) {
@@ -44,6 +73,18 @@
       });
       const todo = document.querySelector('#zp-tabla-precios [data-marcar-todo]');
       if (todo) todo.checked = false;
+      const nota = document.querySelector('.zp-nota-nada');
+      if (nota) nota.style.display = nivel === 'nada' ? '' : 'none';
+    }
+    if (t.matches('[data-descartar]')) {
+      descartar(t.closest('tr'), t.closest('tr').dataset.descartado !== '1');
+      resumen();
+    }
+    if (t.matches('[data-descartar-todos]')) {
+      document.querySelectorAll('#zp-tabla-precios tbody tr[data-nivel="nada"]').forEach((tr) => {
+        if (tr.style.display !== 'none') descartar(tr, true);
+      });
+      resumen();
     }
     if (t.matches('[data-marcar-todo]')) {
       document.querySelectorAll('.zp-marca-fila').forEach((c) => {
@@ -76,6 +117,10 @@
       let subir = 0;
       f.querySelectorAll('.zp-marca-fila').forEach((c) => {
         const i = c.dataset.i;
+        if (c.closest('tr').dataset.descartado === '1') {
+          cambios.push({ i: Number(i), id: 0, precio: '', subir: false });
+          return;
+        }
         const sel = f.querySelector('.zp-opcion[data-i="' + i + '"]');
         const busc = f.querySelector('.zp-buscar-prod[data-i="' + i + '"]');
         const p = f.querySelector('.zp-precio[data-i="' + i + '"]');
@@ -98,11 +143,11 @@
       }
       if (!cambios.length) {
         e.preventDefault();
-        alert('Marquen al menos un precio para subir.');
+        alert('Marquen al menos un precio para subir o descarten algo.');
         return;
       }
       const recordar = cambios.length - subir;
-      if (!confirm('Se van a subir ' + subir + ' precios a la página' + (recordar ? ' y a recordar ' + recordar + ' productos escogidos' : '') + '. ¿Continuar?')) {
+      if (!confirm('Se van a subir ' + subir + ' precios a la página' + (recordar ? ' y a guardar ' + recordar + ' decisiones (productos escogidos o descartados)' : '') + '. ¿Continuar?')) {
         e.preventDefault();
         return;
       }
@@ -118,8 +163,9 @@
   let pdfjs = null;
   async function cargarPdfjs() {
     if (!pdfjs) {
-      pdfjs = await import(ZP.pdfjs + 'pdf.min.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = ZP.pdfjs + 'pdf.worker.min.mjs';
+      // .js y no .mjs: el servidor de la tienda entrega los .mjs como descarga y el navegador los bloquea
+      pdfjs = await import(ZP.pdfjs + 'pdf.min.js?v=' + (ZP.v || ''));
+      pdfjs.GlobalWorkerOptions.workerSrc = ZP.pdfjs + 'pdf.worker.min.js';
     }
     return pdfjs;
   }
@@ -199,6 +245,9 @@
 
   document.addEventListener('change', async (e) => {
     const t = e.target;
+    if (t.matches('.zp-marca-fila, [data-marcar-todo]')) {
+      resumen();
+    }
     if (t.matches('.zp-buscar-prod')) {
       // buscaron el producto a mano: "Nombre · 100ml · #123" -> id 123
       const m = t.value.match(/#(\d+)\s*$/);
@@ -206,13 +255,28 @@
       t.style.borderColor = m ? '#2f7a4a' : '';
       const c = document.querySelector('.zp-marca-fila[data-i="' + t.dataset.i + '"]');
       if (c) c.checked = !!m;
+      if (m) descartar(t.closest('tr'), false);
+      resumen();
       return;
     }
     if (t.matches('.zp-opcion')) {
       // al escoger un producto se marca para subir (si no está agotado); "ninguno" lo desmarca
       const c = document.querySelector('.zp-marca-fila[data-i="' + t.dataset.i + '"]');
       const op = t.selectedOptions[0];
-      if (c) c.checked = t.value !== '' && t.value !== '0' && op && op.dataset.agotado !== '1';
+      const ok = t.value !== '' && t.value !== '0';
+      if (c) c.checked = ok && op && op.dataset.agotado !== '1';
+      const img = document.querySelector('.zp-foto-mini[data-i="' + t.dataset.i + '"]');
+      if (img) {
+        const src = ok && op ? op.dataset.img : '';
+        img.src = src || 'data:,';
+        img.dataset.grande = src;
+        img.alt = ok ? op.text : '';
+        img.style.visibility = src ? 'visible' : 'hidden';
+      }
+      const est = document.querySelector('.zp-estado-fila[data-i="' + t.dataset.i + '"]');
+      if (est) est.textContent = t.value === '0' ? '✓ guardado como “no está en la página” al subir' : (ok ? (c && c.checked ? '✓ Escogido. Se sube con el botón verde de abajo.' : '✓ Escogido (está agotado: no se sube el precio)') : '');
+      t.closest('tr').classList.toggle('zp-fila-lista', t.value !== '');
+      resumen();
       return;
     }
     if (t.matches('[data-fotos]')) {

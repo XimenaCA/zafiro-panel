@@ -49,6 +49,13 @@ function zp_form($accion, $archivos = false, $extra = '')
     wp_nonce_field('zp_' . $accion);
 }
 
+/** Foto pequeña de un producto o tamaño (si el tamaño no tiene, la del producto). */
+function zp_foto($id, $padre = 0)
+{
+    $img = get_post_thumbnail_id($id) ?: ($padre ? get_post_thumbnail_id($padre) : 0);
+    return $img ? (string) wp_get_attachment_image_url($img, 'thumbnail') : '';
+}
+
 function zp_hoy()
 {
     return new DateTimeImmutable('now', wp_timezone());

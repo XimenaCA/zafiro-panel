@@ -22,8 +22,8 @@ function zp_guardar_agotados_info($info)
 function zp_es_licor($c)
 {
     static $cats = [];
-    $re = '/\b(licor|licores|whisky|whiskey|vodka|ron|tequila|ginebra|gin|champagne|champana|vino|cerveza|baileys|jagermeister|cognac|aguardiente|amaretto|mezcal|brandy|espumoso|sake|buchanan|smirnoff|hennessy)\b/i';
-    if (preg_match($re, remove_accents($c['nombre']))) {
+    $re = zp_re_licor();
+    if (zp_texto_licor($c['nombre'])) {
         return true;
     }
     $padre = (int) $c['padre'];

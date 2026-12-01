@@ -150,9 +150,7 @@ function zp_cruzar($items)
         if (array_key_exists($clave, $memoria)) {
             $id = (int) $memoria[$clave];
             if ($id === 0) {
-                $fila['recordado'] = true; // se dijo que no está en la página
-                $out[] = $fila;
-                continue;
+                continue; // descartado: no está en la página y no se trae, ya no se muestra
             }
             if (isset($por_id[$id])) {
                 $fila['nivel'] = 'seguro';

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Panel Zafiro
  * Description: Panel sencillo de Zafiro Perfumería en su propia dirección (/panel): lista de precios, agregar productos, comparar proveedores y cumpleaños por Omnisend.
- * Version: 1.7.3
+ * Version: 1.8.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Zafiro Perfumería
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ZP_VERSION', '1.7.3');
+define('ZP_VERSION', '1.8.0');
 define('ZP_DIR', plugin_dir_path(__FILE__));
 define('ZP_URL', plugin_dir_url(__FILE__));
 define('ZP_CAPACIDAD', 'zp_panel');      // puede usar el panel
@@ -154,6 +154,7 @@ function zp_pie()
     printf('<script>window.ZP=%s;</script>', wp_json_encode([
         'pdfjs' => wp_make_link_relative(ZP_URL . 'assets/pdfjs/'),
         'ocr' => wp_make_link_relative(ZP_URL . 'assets/ocr/'),
+        'v' => ZP_VERSION,
     ]));
     printf('<script src="%s"></script>', esc_url(ZP_URL . 'assets/panel.js?v=' . ZP_VERSION));
     echo '</body></html>';
