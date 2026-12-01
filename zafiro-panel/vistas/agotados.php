@@ -16,6 +16,18 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
   <?php endif; ?>
 </div>
 
+<?php zp_form('agotado_agregar', false, 'class="zp-caja zp-fila" style="align-items:flex-end"'); ?>
+  <div style="flex:2;min-width:260px"><label for="zp-ag-prod">Agregar un agotado a mano</label>
+    <input id="zp-ag-prod" name="producto" list="zp-catalogo-disp" placeholder="Escriban el perfume y escojan el tamaño…" required></div>
+  <div><label for="zp-ag-nota">Nota (opcional)</label><input id="zp-ag-nota" name="nota" placeholder="Ej: llega en enero"></div>
+  <button class="zp-boton chico">Marcar agotado</button>
+</form>
+<datalist id="zp-catalogo-disp">
+  <?php foreach (zp_catalogo() as $c) : if (($c['stock'] ?? '') === 'outofstock' || !$c['precio']) { continue; } ?>
+    <option value="<?php echo esc_attr($c['nombre'] . ($c['tamano'] ? ' · ' . $c['tamano'] : '') . ' · #' . $c['id']); ?>"></option>
+  <?php endforeach; ?>
+</datalist>
+
 <?php if (!$lista) : ?>
   <div class="zp-caja">No hay perfumes agotados en la página.</div>
 <?php else : ?>

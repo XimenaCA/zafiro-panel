@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.7.0",
-  "notas": "Cumpleaños: nombre automático (tienda por correo y teléfono, o desde el correo), detecta correos mal escritos y los manda por WhatsApp con un clic."
+  "version": "1.7.1",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.7.1",
+  "notas": "Agotados: agregar un agotado a mano con nota."
 }

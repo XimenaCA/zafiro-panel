@@ -127,6 +127,30 @@ add_action('admin_post_zp_agotado_nota', function () {
     zp_volver('agotados');
 });
 
+add_action('admin_post_zp_agotado_agregar', function () {
+    zp_verificar('agotado_agregar');
+    $txt = sanitize_text_field(wp_unslash($_POST['producto'] ?? ''));
+    $p = preg_match('/#(\d+)\s*$/', $txt, $m) ? wc_get_product((int) $m[1]) : null;
+    if (!$p || $p->is_type('variable')) {
+        zp_aviso('Escojan el perfume y el tamaño de la lista que aparece al escribir.', 'error');
+        zp_volver('agotados');
+    }
+    if ($p->managing_stock()) {
+        $p->set_stock_quantity(0);
+    }
+    $p->set_stock_status('outofstock');
+    $p->save();
+    zp_agotado_marcar($p->get_id(), true);
+    $nota = sanitize_text_field(wp_unslash($_POST['nota'] ?? ''));
+    if ($nota !== '') {
+        $info = zp_agotados_info();
+        $info[$p->get_id()]['nota'] = $nota;
+        zp_guardar_agotados_info($info);
+    }
+    zp_aviso($p->get_name() . ' quedó agotado en la página y en la lista de agotados.');
+    zp_volver('agotados');
+});
+
 add_action('admin_post_zp_agotado_llego', function () {
     zp_verificar('agotado_llego');
     $p = wc_get_product((int) ($_POST['id'] ?? 0));
