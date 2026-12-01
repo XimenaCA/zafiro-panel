@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.6.0",
-  "notas": "Precios: buscar a mano el producto en No encontrado y Para revisar (queda recordado). Productos: foto grande. Estuches reconocidos. Cumpleaños: nombre desde los pedidos si Omnisend no lo tiene."
+  "version": "1.7.0",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.7.0",
+  "notas": "Cumpleaños: nombre automático (tienda por correo y teléfono, o desde el correo), detecta correos mal escritos y los manda por WhatsApp con un clic."
 }

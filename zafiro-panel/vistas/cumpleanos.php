@@ -30,10 +30,21 @@ $ultimo = get_option('zp_cumple_ultimo'); ?>
     <?php if (!$abierto) : ?><p class="zp-peque">Estos cumpleaños se felicitan el día hábil anterior.</p><?php endif; ?>
     <?php foreach ($lista as $p) :
         $ver = add_query_arg(['action' => 'zp_tarjeta', 'nombre' => $p['nombre'], 'cuando' => $p['cuando'], 'vence' => $p['vence']], admin_url('admin-post.php')); ?>
-      <div class="zp-persona">
-        <span><?php echo esc_html($p['nombre'] ?: '(sin nombre)'); ?> <span class="zp-peque">· <?php echo esc_html(mb_strtolower($p['cuando'])); ?></span>
-          <?php if (isset($registro[$p['email'] . '|' . $p['cumple']])) : ?><span class="zp-chip verde">enviada</span><?php endif; ?></span>
-        <a class="zp-peque" target="_blank" rel="noopener" href="<?php echo esc_url($ver); ?>">ver tarjeta</a>
+      <?php $enviada = isset($registro[$p['email'] . '|' . $p['cumple']]) || isset($registro['wa:' . $p['tel'] . '|' . $p['cumple']]); ?>
+      <div class="zp-persona" style="flex-wrap:wrap">
+        <span><?php echo esc_html($p['nombre'] ?: 'Para ti'); ?> <span class="zp-peque">· <?php echo esc_html(mb_strtolower($p['cuando'])); ?></span>
+          <?php if ($enviada) : ?><span class="zp-chip verde">enviada</span>
+          <?php elseif ($p['canal'] === 'whatsapp') : ?><span class="zp-chip" title="<?php echo esc_attr($p['motivo']); ?>">WhatsApp · <?php echo esc_html($p['motivo']); ?></span>
+          <?php elseif ($p['canal'] === 'nada') : ?><span class="zp-chip rojo">sin correo ni teléfono</span><?php endif; ?></span>
+        <span style="display:flex;gap:10px;align-items:center">
+          <a class="zp-peque" target="_blank" rel="noopener" href="<?php echo esc_url($ver); ?>">ver tarjeta</a>
+          <?php if ($p['canal'] === 'whatsapp' && $abierto && $i === 0) : ?>
+            <?php zp_form('whatsapp', false, 'target="_blank" class="zp-chico"'); ?>
+              <?php foreach (['email', 'tel', 'nombre', 'cuando', 'cumple', 'vence'] as $campo) : ?><input type="hidden" name="<?php echo esc_attr($campo); ?>" value="<?php echo esc_attr($p[$campo]); ?>"><?php endforeach; ?>
+              <button class="zp-boton chico" style="padding:4px 10px;font-size:13px;background:#1f8f4e;border-color:#1f8f4e"><?php echo $enviada ? 'Enviar de nuevo' : 'Enviar por WhatsApp'; ?></button>
+            </form>
+          <?php endif; ?>
+        </span>
       </div>
     <?php endforeach; ?>
   </div>

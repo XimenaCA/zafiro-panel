@@ -166,10 +166,16 @@ function zp_contactos($refrescar = false)
     for ($pag = 0; $pag < 200; $pag++) {
         $d = zp_omnisend('GET', '/contacts', null, $query);
         foreach ($d['contacts'] ?? [] as $c) {
-            if (empty($c['birthdate']) || empty($c['email'])) {
+            if (empty($c['birthdate'])) {
                 continue;
             }
-            $out[] = ['email' => $c['email'], 'nombre' => zp_primer_nombre($c),
+            $tel = '';
+            foreach ($c['identifiers'] ?? [] as $i) {
+                if (($i['type'] ?? '') === 'phone' && !empty($i['id'])) {
+                    $tel = preg_replace('/\D/', '', $i['id']);
+                }
+            }
+            $out[] = ['email' => (string) ($c['email'] ?? ''), 'nombre' => zp_primer_nombre($c), 'tel' => $tel,
                       'nac' => substr($c['birthdate'], 0, 10), 'suscrito' => zp_suscrito($c)];
         }
         $sig = $d['paging']['next'] ?? '';
@@ -182,55 +188,127 @@ function zp_contactos($refrescar = false)
     return $out;
 }
 
-/** [['email','nombre','cuando','cumple','vence'], ...] para enviar ese día. */
 /**
- * Si Omnisend no tiene el nombre, lo busca en la tienda: cuenta de cliente o el último pedido con ese correo.
+ * Si Omnisend no tiene el nombre, lo busca: cuenta o pedido en la tienda (por correo o por teléfono)
+ * y, si no, lo saca del correo cuando trae un nombre conocido ("camila.r23@…" -> Camila).
  * Se guarda una semana para no repetir la búsqueda.
  */
-function zp_nombre_tienda($email)
+function zp_nombre_tienda($email, $tel = '')
 {
-    $k = 'zp_nom_' . md5(strtolower($email));
+    $k = 'zp_nom2_' . md5(strtolower($email) . '|' . $tel);
     $n = get_transient($k);
     if ($n !== false) {
         return $n;
     }
     $n = '';
-    $u = get_user_by('email', $email);
-    if ($u) {
-        $n = get_user_meta($u->ID, 'billing_first_name', true) ?: $u->first_name;
+    if ($email) {
+        $u = get_user_by('email', $email);
+        if ($u) {
+            $n = get_user_meta($u->ID, 'billing_first_name', true) ?: $u->first_name;
+        }
     }
     if (!$n && function_exists('wc_get_orders')) {
-        $o = wc_get_orders(['billing_email' => $email, 'limit' => 1, 'orderby' => 'date', 'order' => 'DESC']);
+        $o = $email ? wc_get_orders(['billing_email' => $email, 'limit' => 1, 'orderby' => 'date', 'order' => 'DESC']) : [];
+        if (!$o && strlen($tel) >= 10) {
+            $o = wc_get_orders(['billing_phone' => substr($tel, -10), 'limit' => 1, 'orderby' => 'date', 'order' => 'DESC']);
+        }
         if ($o) {
             $n = $o[0]->get_billing_first_name();
         }
     }
     $n = zp_primer_nombre(['firstName' => $n]);
+    if (!$n && $email) {
+        $n = zp_nombre_de_correo($email);
+    }
     set_transient($k, $n, WEEK_IN_SECONDS);
     return $n;
 }
 
+/** "camila.rojas23@gmail.com" -> "Camila" (solo si es un nombre conocido, para no inventar). */
+function zp_nombre_de_correo($email)
+{
+    $local = strtolower(remove_accents(strstr($email, '@', true) ?: ''));
+    $nombres = zp_nombres_comunes();
+    foreach (preg_split('/[^a-z]+/', $local) as $pedazo) {
+        if (isset($nombres[$pedazo])) {
+            return ucfirst($pedazo);
+        }
+    }
+    // pegado al apellido: "camilarojas" -> busca el nombre conocido más largo al inicio
+    $mejor = '';
+    foreach ($nombres as $nom => $_) {
+        if (strlen($nom) >= 4 && strlen($nom) > strlen($mejor) && strpos($local, $nom) === 0) {
+            $mejor = $nom;
+        }
+    }
+    return $mejor ? ucfirst($mejor) : '';
+}
+
+/** ¿El correo puede recibir? (dominio bien escrito y que exista) */
+function zp_correo_ok($email)
+{
+    if (!is_email($email)) {
+        return false;
+    }
+    $dom = strtolower(substr(strrchr($email, '@'), 1));
+    if (preg_match('/\.(con|clm|coe|cmo|comm|co\.co)$|^(gmial|gamil|gmai|gmal|hotmial|hotmal|homail|hotmai|outlok|yaho)\./', $dom)) {
+        return false;
+    }
+    if (in_array($dom, ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com', 'hotmail.es', 'yahoo.es'], true)) {
+        return true;
+    }
+    if (!function_exists('checkdnsrr')) {
+        return true;
+    }
+    $k = 'zp_mx_' . md5($dom);
+    $ok = get_transient($k);
+    if ($ok === false) {
+        $ok = (checkdnsrr($dom, 'MX') || checkdnsrr($dom, 'A')) ? 'si' : 'no';
+        set_transient($k, $ok, WEEK_IN_SECONDS);
+    }
+    return $ok === 'si';
+}
+
+/**
+ * [['email','tel','nombre','cuando','cumple','vence','canal'], ...] para ese día.
+ * canal: "correo" (suscrito y correo bueno), "whatsapp" (sin correo bueno o sin suscripción, con teléfono) o "nada".
+ */
 function zp_lista_del_dia($hoy, $contactos)
 {
     $out = [];
     foreach (zp_dias_que_cubre($hoy) as $dia) {
         $anio = (int) $dia->format('Y');
         foreach ($contactos as $c) {
-            if (!$c['suscrito'] || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $c['nac'])) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $c['nac']) || zp_cumple_en($c['nac'], $anio) !== $dia->format('m-d')) {
                 continue;
             }
-            if (zp_cumple_en($c['nac'], $anio) === $dia->format('m-d')) {
-                $out[] = [
-                    'email' => $c['email'],
-                    'nombre' => $c['nombre'] ?: zp_nombre_tienda($c['email']),
-                    'cuando' => zp_como_decirlo($hoy, $dia),
-                    'cumple' => $dia->format('Y-m-d'),
-                    'vence' => zp_ultimo_dia_mes($dia)->format('Y-m-d'),
-                ];
-            }
+            $tel = $c['tel'] ?? '';
+            $correo = $c['email'] !== '' && $c['suscrito'] && zp_correo_ok($c['email']);
+            $canal = $correo ? 'correo' : ($tel ? 'whatsapp' : 'nada');
+            $out[] = [
+                'email' => $c['email'],
+                'tel' => $tel,
+                'nombre' => $c['nombre'] ?: zp_nombre_tienda($c['email'], $tel),
+                'cuando' => zp_como_decirlo($hoy, $dia),
+                'cumple' => $dia->format('Y-m-d'),
+                'vence' => zp_ultimo_dia_mes($dia)->format('Y-m-d'),
+                'canal' => $canal,
+                'motivo' => $correo ? '' : ($c['email'] === '' ? 'sin correo' : (!zp_correo_ok($c['email']) ? 'correo mal escrito' : 'no aceptó correos')),
+            ];
         }
     }
     return $out;
+}
+
+/** Hace la tarjeta (si no existe) y devuelve su dirección pública. */
+function zp_tarjeta_url($p)
+{
+    $carpeta = zp_carpeta('zafiro-tarjetas');
+    $archivo = $p['cumple'] . '_' . substr(wp_hash(($p['email'] ?: $p['tel']) . $p['cumple']), 0, 12) . '.jpg';
+    if (!file_exists($carpeta['dir'] . '/' . $archivo)) {
+        zp_generar_tarjeta($p['nombre'] ?: 'Para ti', $p['cuando'], new DateTimeImmutable($p['vence'], wp_timezone()), $carpeta['dir'] . '/' . $archivo);
+    }
+    return $carpeta['url'] . '/' . $archivo;
 }
 
 function zp_registro()
@@ -265,6 +343,9 @@ function zp_enviar_del_dia($hoy)
     $reg = zp_registro();
     $res = [];
     foreach (zp_lista_del_dia($hoy, zp_contactos(true)) as $p) {
+        if ($p['canal'] !== 'correo') {
+            continue; // los de WhatsApp se envían con el botón en Cumpleaños
+        }
         $clave = $p['email'] . '|' . $p['cumple'];
         if (isset($reg[$clave])) {
             $res[] = $p + ['estado' => 'ya enviado'];

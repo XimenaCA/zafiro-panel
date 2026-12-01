@@ -317,6 +317,33 @@ add_action('admin_post_zp_cumple_refrescar', function () {
     zp_volver('cumpleanos');
 });
 
+/* Cumpleaños por WhatsApp: hace la tarjeta, la anota como enviada y abre WhatsApp con el mensaje listo */
+add_action('admin_post_zp_whatsapp', function () {
+    zp_verificar('whatsapp');
+    $p = [];
+    foreach (['email', 'tel', 'nombre', 'cuando', 'cumple', 'vence'] as $campo) {
+        $p[$campo] = sanitize_text_field(wp_unslash($_POST[$campo] ?? ''));
+    }
+    $p['tel'] = preg_replace('/\D/', '', $p['tel']);
+    if (strlen($p['tel']) === 10) {
+        $p['tel'] = '57' . $p['tel']; // celular colombiano sin indicativo
+    }
+    if (strlen($p['tel']) < 11 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $p['vence'] . '') || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $p['cumple'])) {
+        wp_die('Faltan datos para enviar por WhatsApp.');
+    }
+    $url = zp_tarjeta_url($p);
+    $reg = zp_registro();
+    $reg['wa:' . preg_replace('/^57/', '', $p['tel']) . '|' . $p['cumple']] = current_time('mysql');
+    $reg['wa:' . $p['tel'] . '|' . $p['cumple']] = current_time('mysql');
+    update_option('zp_cumple_enviados', $reg, false);
+    $hola = $p['nombre'] ? '¡Hola ' . $p['nombre'] . '! 🎉' : '¡Hola! 🎉';
+    $vence = new DateTimeImmutable($p['vence'], wp_timezone());
+    $texto = $hola . "\nDe Zafiro Perfumería te deseamos un muy feliz cumpleaños. Te preparamos un detalle: un 10% OFF en tu perfume favorito, válido hasta el "
+        . $vence->format('j') . ' de ' . mb_strtolower(zp_meses()[(int) $vence->format('n') - 1], 'UTF-8') . ".\n" . $url;
+    wp_redirect('https://wa.me/' . $p['tel'] . '?text=' . rawurlencode($texto));
+    exit;
+});
+
 /* Vista previa de una tarjeta */
 add_action('admin_post_zp_tarjeta', function () {
     if (!current_user_can(ZP_CAPACIDAD)) {
