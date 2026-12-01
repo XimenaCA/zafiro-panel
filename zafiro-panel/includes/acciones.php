@@ -22,11 +22,21 @@ add_action('admin_post_zp_comparar', function () {
     $archivos = $_FILES['archivo'] ?? null;
     $listas = [];
     $avisos = [];
+    // Listas guardadas de cada proveedor: si no suben nada nuevo, se usa la guardada
+    $guardadas = zp_leer('listas_prov') ?: [];
+    $siguen = [];
     foreach ($nombres as $i => $nombre) {
         $nombre_arch = $archivos['name'][$i] ?? '';
         $hay_archivo = $nombre_arch && ($archivos['error'][$i] ?? 1) === UPLOAD_ERR_OK;
         $texto = trim((string) ($textos[$i] ?? ''));
+        $n = trim($nombre);
+        if ($n !== '') {
+            $siguen[$n] = true;
+        }
         if (!$hay_archivo && $texto === '') {
+            if ($n !== '' && !empty($guardadas[$n]['items'])) {
+                $listas[$n] = $guardadas[$n]['items'];
+            }
             continue;
         }
         $prov = trim($nombre) ?: ($hay_archivo ? pathinfo($nombre_arch, PATHINFO_FILENAME) : 'Proveedor ' . ($i + 1));
@@ -51,8 +61,16 @@ add_action('admin_post_zp_comparar', function () {
         }
         if ($items) {
             $listas[$prov] = array_merge($listas[$prov] ?? [], zp_sin_licores($items));
+            $guardadas[$prov] = ['items' => $listas[$prov], 'origen' => $hay_archivo ? sanitize_file_name($nombre_arch) : 'texto pegado',
+                                 'fecha' => current_time('mysql')];
+            $siguen[$prov] = true;
         }
     }
+    // los nombres de proveedores quedan guardados aunque todavía no tengan lista; los que quitaron se borran
+    foreach (array_keys($siguen) as $n) {
+        $guardadas[$n] = $guardadas[$n] ?? ['items' => [], 'origen' => '', 'fecha' => ''];
+    }
+    zp_guardar('listas_prov', array_intersect_key($guardadas, $siguen));
     if (!empty($_POST['incluir_lista']) && ($lt = zp_leer('lista_tienda')) && !empty($lt['items'])) {
         $listas['Nuestra lista'] = $lt['items'];
     }

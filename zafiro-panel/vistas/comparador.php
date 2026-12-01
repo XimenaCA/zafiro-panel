@@ -16,7 +16,7 @@ $tipos = '.xlsx,.xlsm,.csv,.pdf,.docx,.txt'; ?>
 
   <h2>2. Listas de los proveedores</h2>
   <?php $lt = zp_leer('lista_tienda'); if ($lt) : ?>
-    <label class="zp-check" style="margin-bottom:10px"><input type="checkbox" name="incluir_lista" value="1" checked>
+    <label class="zp-check" style="margin-bottom:10px"><input type="checkbox" name="incluir_lista" value="1">
       Incluir nuestra lista de precios cargada: <b><?php echo esc_html($lt['nombre']); ?></b> (<?php echo esc_html(mysql2date('j M', $lt['fecha'])); ?>)</label>
   <?php endif; ?>
   <p class="zp-peque" style="margin-top:-6px">Para cada proveedor: peguen el mensaje de WhatsApp en el recuadro, suban el archivo (Excel, PDF, Word o texto) o suban las fotos de la lista. Con las fotos, el texto que se lee aparece en el recuadro para que lo revisen antes de comparar.</p>
@@ -27,6 +27,7 @@ $tipos = '.xlsx,.xlsm,.csv,.pdf,.docx,.txt'; ?>
         <span></span>
         <button type="button" class="zp-boton claro chico" data-quitar>Quitar</button>
       </div>
+      %GUARDADA%
       <textarea name="texto_lista[]" rows="4" placeholder="Peguen aquí la lista o el mensaje del proveedor&#10;Ej: Sauvage Dior EDP 100ml 520.000&#10;CK One 200ml 145mil"></textarea>
       <div class="zp-archivo-opcional"><span class="zp-peque">o suban un archivo:</span>
         <input type="file" name="archivo[]" accept="<?php echo esc_attr($tipos); ?>"><textarea name="texto_pdf[]" hidden></textarea></div>
@@ -36,11 +37,16 @@ $tipos = '.xlsx,.xlsm,.csv,.pdf,.docx,.txt'; ?>
     </div>
   <?php $molde = ob_get_clean(); ?>
   <div id="zp-listas">
-    <?php foreach (['Victor', 'Brandon', 'David'] as $n) {
-        echo str_replace('%NOMBRE%', esc_attr($n), $molde);
+    <?php $guardadas = zp_leer('listas_prov') ?: [];
+    $provs_form = $guardadas ? array_keys($guardadas) : ['Victor', 'Brandon', 'David'];
+    foreach ($provs_form as $n) {
+        $g = $guardadas[$n] ?? null;
+        $aviso = !empty($g['items']) ? '<div class="zp-aviso ok" style="padding:6px 10px;margin:0 0 8px">Lista guardada: <b>' . esc_html($g['origen']) . '</b> · '
+            . esc_html(mysql2date('j M, g:i a', $g['fecha'])) . ' · ' . count($g['items']) . ' renglones. Se usa sola; si llega una nueva, péguenla o súbanla y la reemplaza.</div>' : '';
+        echo str_replace(['%NOMBRE%', '%GUARDADA%'], [esc_attr($n), $aviso], $molde);
     } ?>
   </div>
-  <template id="zp-molde"><?php echo str_replace('%NOMBRE%', '', $molde); ?></template>
+  <template id="zp-molde"><?php echo str_replace(['%NOMBRE%', '%GUARDADA%'], '', $molde); ?></template>
   <div class="zp-fila" style="margin-top:6px">
     <button type="button" class="zp-boton claro chico" data-agregar-lista>+ Agregar otro proveedor</button>
     <span></span>
