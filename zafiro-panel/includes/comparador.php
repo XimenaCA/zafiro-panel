@@ -152,6 +152,9 @@ function zp_normalizar($texto)
 {
     $t = strtolower(remove_accents((string) $texto));
     $ml = zp_mililitros($t);
+    // Estuche (perfume + otras cositas): "x3", "* 3", "set", "kit", "estuche", "coffret"
+    $estuche = (bool) preg_match('/(\*|\bx)\s*[2-9](?![\d.,])(?!\s*(ml|oz|cc)\b)|\b(estuche|estuches|set|kit|coffret|gift)\b/', $t);
+    $t = preg_replace('/(\*|\bx)\s*[2-9](?![\d.,])(?!\s*(ml|oz|cc)\b)/', ' ', $t);
     $t = preg_replace('/(\d+(?:[.,]\d+)?)\s*(ml|mls|mililitros|cc|oz|onzas|fl\.?\s*oz|l|lt|litros?)\b/', ' ', $t);
     // quita el tamaño en onzas sin "oz" (3.4, 6.8...) para que no cuente como número del nombre
     $t = preg_replace_callback('/(?<![\d.,])(\d[.,]\d)(?![\d.,])/', function ($m) {
@@ -197,6 +200,10 @@ function zp_normalizar($texto)
                 $numeros[$w] = 1;
             }
         }
+    }
+    $nucleo = array_values(array_diff($nucleo, ['estuches', 'kit', 'coffret', 'gift']));
+    if ($estuche) {
+        $variantes['estuche'] = 1; // un estuche nunca es el mismo producto que el perfume solo
     }
     $orden = $nucleo;
     sort($orden);

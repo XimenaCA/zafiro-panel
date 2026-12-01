@@ -70,10 +70,15 @@ if (!empty($_GET['nuevo'])) :
   <?php zp_form('stock'); ?>
   <input type="hidden" name="q" value="<?php echo esc_attr($q); ?>">
   <div class="zp-tabla"><table>
-    <thead><tr><th>Producto</th><th>Tamaño</th><th class="num">Precio</th><th>Disponible</th><th></th></tr></thead>
+    <thead><tr><th>Foto</th><th>Producto</th><th>Tamaño</th><th class="num">Precio</th><th>Disponible</th><th></th></tr></thead>
     <tbody>
-    <?php foreach ($filas as $f) : $hay = $f['stock'] !== 'outofstock'; ?>
-      <tr><td><?php echo esc_html($f['nombre']); ?></td><td><?php echo esc_html($f['tamano'] ?: '—'); ?></td>
+    <?php foreach ($filas as $f) :
+        $hay = $f['stock'] !== 'outofstock';
+        $img = get_post_thumbnail_id($f['id']) ?: get_post_thumbnail_id($f['padre']); ?>
+      <tr><td><?php if ($img) : ?><img class="zp-foto" src="<?php echo esc_url(wp_get_attachment_image_url($img, 'medium')); ?>"
+            data-grande="<?php echo esc_url(wp_get_attachment_image_url($img, 'large')); ?>" alt="<?php echo esc_attr($f['nombre']); ?>" loading="lazy">
+          <?php else : ?><span class="zp-peque">sin foto</span><?php endif; ?></td>
+        <td><?php echo esc_html($f['nombre']); ?></td><td><?php echo esc_html($f['tamano'] ?: '—'); ?></td>
         <td class="num"><?php echo esc_html(zp_pesos($f['precio'])); ?></td>
         <td style="white-space:nowrap"><?php echo $hay ? '<span class="zp-chip verde">Disponible</span>' : '<span class="zp-chip rojo">Agotado</span>'; ?>
           <button class="zp-boton claro chico" style="margin-left:6px;padding:4px 10px;font-size:13px" name="cambio" value="<?php echo (int) $f['id'] . ($hay ? ':agotado' : ':disponible'); ?>">
@@ -81,7 +86,7 @@ if (!empty($_GET['nuevo'])) :
         <td><?php if (current_user_can('edit_post', $f['padre'])) : ?><a class="zp-peque" href="<?php echo esc_url(get_edit_post_link($f['padre'])); ?>">editar en WordPress</a>
           <?php else : ?><a class="zp-peque" target="_blank" rel="noopener" href="<?php echo esc_url(get_permalink($f['padre'])); ?>">ver en la página</a><?php endif; ?></td></tr>
     <?php endforeach; ?>
-    <?php if (!$filas) : ?><tr><td colspan="5">No encontré “<?php echo esc_html($q); ?>”.</td></tr><?php endif; ?>
+    <?php if (!$filas) : ?><tr><td colspan="6">No encontré “<?php echo esc_html($q); ?>”.</td></tr><?php endif; ?>
     </tbody>
   </table></div>
   </form>

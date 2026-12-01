@@ -183,6 +183,33 @@ function zp_contactos($refrescar = false)
 }
 
 /** [['email','nombre','cuando','cumple','vence'], ...] para enviar ese día. */
+/**
+ * Si Omnisend no tiene el nombre, lo busca en la tienda: cuenta de cliente o el último pedido con ese correo.
+ * Se guarda una semana para no repetir la búsqueda.
+ */
+function zp_nombre_tienda($email)
+{
+    $k = 'zp_nom_' . md5(strtolower($email));
+    $n = get_transient($k);
+    if ($n !== false) {
+        return $n;
+    }
+    $n = '';
+    $u = get_user_by('email', $email);
+    if ($u) {
+        $n = get_user_meta($u->ID, 'billing_first_name', true) ?: $u->first_name;
+    }
+    if (!$n && function_exists('wc_get_orders')) {
+        $o = wc_get_orders(['billing_email' => $email, 'limit' => 1, 'orderby' => 'date', 'order' => 'DESC']);
+        if ($o) {
+            $n = $o[0]->get_billing_first_name();
+        }
+    }
+    $n = zp_primer_nombre(['firstName' => $n]);
+    set_transient($k, $n, WEEK_IN_SECONDS);
+    return $n;
+}
+
 function zp_lista_del_dia($hoy, $contactos)
 {
     $out = [];
@@ -195,7 +222,7 @@ function zp_lista_del_dia($hoy, $contactos)
             if (zp_cumple_en($c['nac'], $anio) === $dia->format('m-d')) {
                 $out[] = [
                     'email' => $c['email'],
-                    'nombre' => $c['nombre'],
+                    'nombre' => $c['nombre'] ?: zp_nombre_tienda($c['email']),
                     'cuando' => zp_como_decirlo($hoy, $dia),
                     'cumple' => $dia->format('Y-m-d'),
                     'vence' => zp_ultimo_dia_mes($dia)->format('Y-m-d'),

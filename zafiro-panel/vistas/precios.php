@@ -61,7 +61,7 @@ $pend = zp_leer('precios_pendiente'); ?>
         $agotado = $t && ($t['stock'] ?? '') === 'outofstock';
         $marcar = $nivel === 'seguro' && (int) $f['actual'] !== (int) $f['nuevo'] && !$agotado; ?>
       <tr data-nivel="<?php echo esc_attr($nivel); ?>" <?php echo $nivel !== $ver ? 'style="display:none"' : ''; ?>>
-        <td><?php if ($nivel !== 'nada') : ?><input type="checkbox" class="zp-marca-fila" data-i="<?php echo (int) $i; ?>" <?php checked($marcar); ?>><?php endif; ?></td>
+        <td><input type="checkbox" class="zp-marca-fila" data-i="<?php echo (int) $i; ?>" <?php checked($marcar); ?>></td>
         <td><?php echo esc_html($f['texto']); ?></td>
         <td>
           <?php if ($nivel === 'nada') : ?>
@@ -78,14 +78,22 @@ $pend = zp_leer('precios_pendiente'); ?>
             <?php if (!empty($f['recordado'])) : ?><span class="zp-peque">✓ confirmado antes</span><?php endif; ?>
             <?php if ($agotado && $nivel === 'seguro') : ?><span class="zp-chip rojo">agotado en la página</span><?php endif; ?>
           <?php endif; ?>
+          <?php if ($nivel !== 'seguro') : ?>
+            <input class="zp-buscar-prod" list="zp-catalogo" data-i="<?php echo (int) $i; ?>" placeholder="Buscar el producto en la página…" style="margin-top:6px;min-height:34px;padding:4px 8px">
+          <?php endif; ?>
         </td>
         <td class="num"><?php echo esc_html(zp_pesos($f['costo'])); ?></td>
         <td class="num"><?php echo $nivel === 'seguro' ? esc_html(zp_pesos($f['actual'])) : '—'; ?></td>
-        <td class="num"><?php if ($nivel !== 'nada') : ?><input class="zp-precio" data-i="<?php echo (int) $i; ?>" value="<?php echo (int) $f['nuevo']; ?>" inputmode="numeric"><?php else : echo esc_html(zp_pesos($f['nuevo'])); endif; ?></td>
+        <td class="num"><input class="zp-precio" data-i="<?php echo (int) $i; ?>" value="<?php echo (int) $f['nuevo']; ?>" inputmode="numeric"></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table></div>
+  <datalist id="zp-catalogo">
+    <?php foreach (zp_catalogo() as $c) : ?>
+      <option data-id="<?php echo (int) $c['id']; ?>" value="<?php echo esc_attr($c['nombre'] . ($c['tamano'] ? ' · ' . $c['tamano'] : '') . ' · #' . $c['id']); ?>"></option>
+    <?php endforeach; ?>
+  </datalist>
   </form>
   <?php zp_form('precios_descartar', false, 'style="margin-top:12px"'); ?><button class="zp-boton claro chico">Descartar esta lista</button></form>
 <?php endif; ?>

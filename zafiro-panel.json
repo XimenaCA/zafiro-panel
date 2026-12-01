@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.5.0",
-  "notas": "Precios: niveles Seguro/Para revisar y memoria de productos confirmados. Agotados en espera con aviso cuando un proveedor los tiene. Supervisor de la semana con sus tareas."
+  "version": "1.6.0",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.6.0",
+  "notas": "Precios: buscar a mano el producto en No encontrado y Para revisar (queda recordado). Productos: foto grande. Estuches reconocidos. Cumpleaños: nombre desde los pedidos si Omnisend no lo tiene."
 }

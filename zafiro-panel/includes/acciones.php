@@ -175,7 +175,11 @@ add_action('admin_post_zp_precios_aplicar', function () {
         $id = (int) ($c['id'] ?? 0);
         $validos = array_map('intval', array_column($f['opciones'] ?? [], 'id'));
         if ($id && !in_array($id, $validos, true)) {
-            continue; // solo se acepta uno de los productos que propuso el panel
+            // lo buscaron a mano: tiene que ser un producto o tamaño real de la página
+            $p = wc_get_product($id);
+            if (!$p || $p->is_type('variable')) {
+                continue;
+            }
         }
         if (!empty($f['clave'])) {
             $recordar[$f['clave']] = $id; // 0 = "no está en la página"

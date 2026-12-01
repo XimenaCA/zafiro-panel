@@ -26,6 +26,15 @@
     if (t.matches('[data-quitar-tam]') && document.querySelectorAll('.zp-tam').length > 1) {
       t.closest('.zp-tam').remove();
     }
+    if (t.matches('.zp-foto')) {
+      const v = document.createElement('div');
+      v.className = 'zp-visor';
+      v.innerHTML = '<img alt=""><p></p>';
+      v.querySelector('img').src = t.dataset.grande || t.src;
+      v.querySelector('p').textContent = t.alt + ' · toca para cerrar';
+      v.addEventListener('click', () => v.remove());
+      document.body.appendChild(v);
+    }
     if (t.matches('[data-ver-nivel]')) {
       e.preventDefault();
       const nivel = t.dataset.verNivel;
@@ -68,14 +77,15 @@
       f.querySelectorAll('.zp-marca-fila').forEach((c) => {
         const i = c.dataset.i;
         const sel = f.querySelector('.zp-opcion[data-i="' + i + '"]');
+        const busc = f.querySelector('.zp-buscar-prod[data-i="' + i + '"]');
         const p = f.querySelector('.zp-precio[data-i="' + i + '"]');
-        const id = sel ? sel.value : '';
+        const id = busc && busc.dataset.id ? busc.dataset.id : (sel ? sel.value : '');
         if (c.checked && id === '') {
           sinEscoger++;
           return;
         }
         const sube = c.checked && id !== '' && id !== '0';
-        const confirmo = sel && id !== '' && id !== sel.dataset.original; // escogieron o cambiaron el producto
+        const confirmo = id !== '' && (!sel || id !== sel.dataset.original); // escogieron o cambiaron el producto
         if (sube || confirmo) {
           cambios.push({ i: Number(i), id: Number(id), precio: p ? p.value : '', subir: sube });
           if (sube) subir++;
@@ -189,6 +199,15 @@
 
   document.addEventListener('change', async (e) => {
     const t = e.target;
+    if (t.matches('.zp-buscar-prod')) {
+      // buscaron el producto a mano: "Nombre · 100ml · #123" -> id 123
+      const m = t.value.match(/#(\d+)\s*$/);
+      t.dataset.id = m ? m[1] : '';
+      t.style.borderColor = m ? '#2f7a4a' : '';
+      const c = document.querySelector('.zp-marca-fila[data-i="' + t.dataset.i + '"]');
+      if (c) c.checked = !!m;
+      return;
+    }
     if (t.matches('.zp-opcion')) {
       // al escoger un producto se marca para subir (si no está agotado); "ninguno" lo desmarca
       const c = document.querySelector('.zp-marca-fila[data-i="' + t.dataset.i + '"]');
