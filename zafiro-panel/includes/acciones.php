@@ -201,6 +201,25 @@ add_action('admin_post_zp_precios_aplicar', function () {
     zp_volver('precios');
 });
 
+/* Descarta de una vez todos los de la lista que no están en la página (no vuelven a salir) */
+add_action('admin_post_zp_precios_descartar_nada', function () {
+    zp_verificar('precios_descartar_nada');
+    $pend = zp_leer('precios_pendiente');
+    if ($pend) {
+        $rec = [];
+        foreach ($pend['filas'] as $k => $f) {
+            if (($f['nivel'] ?? '') === 'nada' && !empty($f['clave'])) {
+                $rec[$f['clave']] = 0;
+                unset($pend['filas'][$k]);
+            }
+        }
+        zp_guardar_vinculos($rec);
+        zp_guardar('precios_pendiente', $pend);
+        zp_aviso(count($rec) . ' productos descartados. Ya no van a salir en las próximas listas.');
+    }
+    zp_volver('precios');
+});
+
 add_action('admin_post_zp_precios_descartar', function () {
     zp_verificar('precios_descartar');
     zp_borrar('precios_pendiente');

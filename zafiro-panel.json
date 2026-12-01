@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.8.0",
-  "notas": "PDF arreglado, sin licores ni Ilmin, Precios más claro con fotos, barra y Descartar."
+  "version": "1.8.1",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.8.1",
+  "notas": "Precios mas rapido y simple: los que no estan en la pagina se descartan de una vez."
 }
