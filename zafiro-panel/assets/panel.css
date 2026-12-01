@@ -65,6 +65,8 @@
 #zp-tabla-precios td:nth-child(2){min-width:200px}
 #zp-tabla-precios select.zp-opcion{width:100%;min-width:240px}
 .zp-estado-fila{color:#1d5733;font-weight:600;margin-top:4px}
+.zp-resultado{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--linea);border-radius:6px;background:#fff;margin-top:4px;cursor:pointer}
+.zp-resultado:hover{background:var(--oro-claro)}
 .zp-foto-mini{width:64px;height:64px;flex:0 0 64px}
 .zp-pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:16px}
 .zp-pasos > div{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:12px 14px}

@@ -15,6 +15,10 @@ $tipos = '.xlsx,.xlsm,.csv,.pdf,.docx,.txt'; ?>
   </div>
 
   <h2>2. Listas de los proveedores</h2>
+  <?php $lt = zp_leer('lista_tienda'); if ($lt) : ?>
+    <label class="zp-check" style="margin-bottom:10px"><input type="checkbox" name="incluir_lista" value="1" checked>
+      Incluir nuestra lista de precios cargada: <b><?php echo esc_html($lt['nombre']); ?></b> (<?php echo esc_html(mysql2date('j M', $lt['fecha'])); ?>)</label>
+  <?php endif; ?>
   <p class="zp-peque" style="margin-top:-6px">Para cada proveedor: peguen el mensaje de WhatsApp en el recuadro, suban el archivo (Excel, PDF, Word o texto) o suban las fotos de la lista. Con las fotos, el texto que se lee aparece en el recuadro para que lo revisen antes de comparar.</p>
   <?php ob_start(); ?>
     <div class="zp-proveedor">

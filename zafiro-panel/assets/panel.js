@@ -93,8 +93,42 @@
     }
   });
 
+  // Buscador en "Para revisar": muestra productos de la página y al tocar uno lo escoge
+  let buscarTimer = null;
   document.addEventListener('input', (e) => {
     const t = e.target;
+    if (t.matches('.zp-buscar-prod') && t.closest('#zp-tabla-precios')) {
+      clearTimeout(buscarTimer);
+      const caja = document.querySelector('.zp-resultados[data-i="' + t.dataset.i + '"]');
+      buscarTimer = setTimeout(async () => {
+        if (t.value.trim().length < 3) { caja.innerHTML = ''; return; }
+        const r = await fetch(ZP.post + '?action=zp_buscar&q=' + encodeURIComponent(t.value), { credentials: 'same-origin' });
+        const lista = await r.json();
+        caja.innerHTML = lista.length ? '' : '<div class="zp-peque">No encontré nada.</div>';
+        lista.forEach((p) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'zp-resultado';
+          b.textContent = p.texto;
+          b.onclick = () => {
+            const sel = document.querySelector('.zp-opcion[data-i="' + t.dataset.i + '"]');
+            let op = [...sel.options].find((o) => o.value === String(p.id));
+            if (!op) {
+              op = new Option(p.texto, p.id);
+              op.dataset.img = p.img;
+              op.dataset.agotado = p.agotado ? '1' : '0';
+              sel.add(op, sel.options[sel.options.length - 1]);
+            }
+            sel.value = String(p.id);
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            caja.innerHTML = '';
+            t.value = '';
+          };
+          caja.appendChild(b);
+        });
+      }, 300);
+      return;
+    }
     if (t.matches('[data-filtrar]')) {
       const q = sinTildes(t.value);
       document.querySelectorAll(t.dataset.filtrar + ' tbody tr').forEach((tr) => {

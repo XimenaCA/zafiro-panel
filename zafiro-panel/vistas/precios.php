@@ -14,6 +14,9 @@ $pend = zp_leer('precios_pendiente'); ?>
   </div>
   <?php zp_form('precios_subir', true, 'class="zp-caja" style="margin:0" data-pdf'); ?>
     <h2>1. Sube la lista</h2>
+    <?php $lt = zp_leer('lista_tienda'); if ($lt) : ?>
+      <p class="zp-peque" style="margin-top:-6px">Lista cargada: <b><?php echo esc_html($lt['nombre']); ?></b> (<?php echo esc_html(mysql2date('j M Y, g:i a', $lt['fecha'])); ?>). Cuando llegue la nueva, súbanla aquí y reemplaza a esta.</p>
+    <?php endif; ?>
     <label for="zp-archivo">Archivo (Excel, PDF, Word o texto)</label>
     <input id="zp-archivo" type="file" name="archivo" accept=".xlsx,.xlsm,.csv,.pdf,.docx,.txt" required>
     <textarea name="texto_pdf[]" hidden></textarea>
@@ -30,6 +33,14 @@ $pend = zp_leer('precios_pendiente'); ?>
     $ver = $cuenta['revisar'] ? 'revisar' : 'seguro'; ?>
   <h2 style="margin:0 0 4px">2. Revisa y sube</h2>
   <p class="zp-peque" style="margin:0 0 12px">Nada cambia en la página hasta darle <b>“Subir a la página”</b> en la barra verde de abajo.</p>
+  <div class="zp-caja zp-peque" style="padding:10px 14px">
+    <b><?php echo esc_html($pend['archivo']); ?></b>: <?php echo (int) ($pend['total'] ?? count($pend['filas'])); ?> renglones →
+    <b><?php echo (int) $cuenta['revisar']; ?></b> para revisar ·
+    <b><?php echo (int) $cuenta['seguro']; ?></b> seguros ·
+    <b><?php echo (int) $cuenta['nada']; ?></b> no están en la página
+    <?php if (!empty($pend['descartados'])) : ?>· <b><?php echo (int) $pend['descartados']; ?></b> descartados antes<?php endif; ?>
+    <?php if (!empty($pend['ignorados'])) : ?>· <b><?php echo (int) $pend['ignorados']; ?></b> licores e ignorados<?php endif; ?>
+  </div>
 
   <?php if ($cuenta['nada']) : ?>
   <?php zp_form('precios_descartar_nada', false, 'class="zp-caja zp-fila" style="align-items:center;padding:12px 16px"'); ?>
@@ -76,6 +87,10 @@ $pend = zp_leer('precios_pendiente'); ?>
             <option value="0">Ninguno: no está en la página</option>
           </select>
           <?php if ($agotado && $nivel === 'seguro') : ?><span class="zp-chip rojo">agotado</span><?php endif; ?>
+          <?php if ($nivel === 'revisar') : ?>
+            <input class="zp-buscar-prod" data-i="<?php echo (int) $i; ?>" placeholder="¿No está arriba? Busquen aquí (ej: animale sport)" autocomplete="off" style="margin-top:6px;min-height:34px;padding:4px 8px">
+            <div class="zp-resultados" data-i="<?php echo (int) $i; ?>"></div>
+          <?php endif; ?>
           <div class="zp-estado-fila zp-peque" data-i="<?php echo (int) $i; ?>"></div>
           </div></div>
         </td>

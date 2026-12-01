@@ -53,6 +53,9 @@ add_action('admin_post_zp_comparar', function () {
             $listas[$prov] = array_merge($listas[$prov] ?? [], zp_sin_licores($items));
         }
     }
+    if (!empty($_POST['incluir_lista']) && ($lt = zp_leer('lista_tienda')) && !empty($lt['items'])) {
+        $listas['Nuestra lista'] = $lt['items'];
+    }
     if (!$listas) {
         foreach ($avisos as $a) {
             zp_aviso($a, 'error');
@@ -153,8 +156,13 @@ add_action('admin_post_zp_precios_subir', function () {
         zp_aviso('En el archivo no encontré renglones con precio.', 'error');
         zp_volver('precios');
     }
-    zp_guardar('precios_pendiente', ['archivo' => sanitize_file_name($f['name']), 'filas' => ($filas = zp_cruzar($items = zp_sin_licores($items))),
-        'descartados' => count($items) - count($filas)]);
+    $total = count($items);
+    $items = zp_sin_licores($items);
+    $filas = zp_cruzar($items);
+    // la lista queda guardada: se ve su nombre y se puede usar en Comparar proveedores
+    zp_guardar('lista_tienda', ['nombre' => sanitize_file_name($f['name']), 'fecha' => current_time('mysql'), 'items' => $items]);
+    zp_guardar('precios_pendiente', ['archivo' => sanitize_file_name($f['name']), 'filas' => $filas, 'total' => $total,
+        'ignorados' => $total - count($items), 'descartados' => count($items) - count($filas)]);
     zp_volver('precios');
 });
 
@@ -199,6 +207,32 @@ add_action('admin_post_zp_precios_aplicar', function () {
     zp_aviso(($n === 1 ? 'Listo: 1 precio actualizado en la página.' : "Listo: $n precios actualizados en la página.")
         . ($r ? " El panel recuerda $r productos para la próxima lista." : ''));
     zp_volver('precios');
+});
+
+/* Buscador de productos de la página (para escoger a mano en Precios) */
+add_action('admin_post_zp_buscar', function () {
+    if (!current_user_can(ZP_CAPACIDAD)) {
+        wp_send_json([]);
+    }
+    $q = zp_limpiar(sanitize_text_field(wp_unslash($_GET['q'] ?? '')));
+    $palabras = array_filter(explode(' ', $q));
+    $out = [];
+    if ($palabras) {
+        foreach (zp_catalogo() as $c) {
+            $texto = zp_limpiar($c['nombre'] . ' ' . $c['tamano']);
+            foreach ($palabras as $w) {
+                if (strpos($texto, $w) === false) {
+                    continue 2;
+                }
+            }
+            $out[] = ['id' => $c['id'], 'texto' => $c['nombre'] . ($c['tamano'] ? ' · ' . $c['tamano'] : '') . ' · ' . zp_pesos($c['precio']) . ($c['stock'] === 'outofstock' ? ' · AGOTADO' : ''),
+                      'img' => zp_foto($c['id'], $c['padre']), 'agotado' => $c['stock'] === 'outofstock'];
+            if (count($out) >= 15) {
+                break;
+            }
+        }
+    }
+    wp_send_json($out);
 });
 
 /* Descarta de una vez todos los de la lista que no están en la página (no vuelven a salir) */
