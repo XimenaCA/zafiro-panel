@@ -26,6 +26,16 @@
     if (t.matches('[data-quitar-tam]') && document.querySelectorAll('.zp-tam').length > 1) {
       t.closest('.zp-tam').remove();
     }
+    if (t.matches('[data-ver-nivel]')) {
+      e.preventDefault();
+      const nivel = t.dataset.verNivel;
+      t.parentElement.querySelectorAll('a').forEach((a) => a.classList.toggle('activo', a === t));
+      document.querySelectorAll('#zp-tabla-precios tbody tr').forEach((tr) => {
+        tr.style.display = tr.dataset.nivel === nivel ? '' : 'none';
+      });
+      const todo = document.querySelector('#zp-tabla-precios [data-marcar-todo]');
+      if (todo) todo.checked = false;
+    }
     if (t.matches('[data-marcar-todo]')) {
       document.querySelectorAll('.zp-marca-fila').forEach((c) => {
         if (c.closest('tr').style.display !== 'none') c.checked = t.checked;
@@ -53,17 +63,36 @@
     const f = e.target;
     if (f.matches('[data-cambios]')) {
       const cambios = [];
-      f.querySelectorAll('.zp-marca-fila:checked').forEach((c) => {
+      let sinEscoger = 0;
+      let subir = 0;
+      f.querySelectorAll('.zp-marca-fila').forEach((c) => {
         const i = c.dataset.i;
+        const sel = f.querySelector('.zp-opcion[data-i="' + i + '"]');
         const p = f.querySelector('.zp-precio[data-i="' + i + '"]');
-        cambios.push({ i: Number(i), precio: p ? p.value : '' });
+        const id = sel ? sel.value : '';
+        if (c.checked && id === '') {
+          sinEscoger++;
+          return;
+        }
+        const sube = c.checked && id !== '' && id !== '0';
+        const confirmo = sel && id !== '' && id !== sel.dataset.original; // escogieron o cambiaron el producto
+        if (sube || confirmo) {
+          cambios.push({ i: Number(i), id: Number(id), precio: p ? p.value : '', subir: sube });
+          if (sube) subir++;
+        }
       });
-      if (!cambios.length) {
+      if (sinEscoger) {
         e.preventDefault();
-        alert('Marca al menos un precio para subir.');
+        alert('Hay ' + sinEscoger + ' renglones marcados en "Para revisar" sin escoger el producto. Escojan cuál es o desmárquenlos.');
         return;
       }
-      if (!confirm('¿Subir ' + cambios.length + ' precios a la página?')) {
+      if (!cambios.length) {
+        e.preventDefault();
+        alert('Marquen al menos un precio para subir.');
+        return;
+      }
+      const recordar = cambios.length - subir;
+      if (!confirm('Se van a subir ' + subir + ' precios a la página' + (recordar ? ' y a recordar ' + recordar + ' productos escogidos' : '') + '. ¿Continuar?')) {
         e.preventDefault();
         return;
       }
@@ -160,6 +189,13 @@
 
   document.addEventListener('change', async (e) => {
     const t = e.target;
+    if (t.matches('.zp-opcion')) {
+      // al escoger un producto se marca para subir (si no está agotado); "ninguno" lo desmarca
+      const c = document.querySelector('.zp-marca-fila[data-i="' + t.dataset.i + '"]');
+      const op = t.selectedOptions[0];
+      if (c) c.checked = t.value !== '' && t.value !== '0' && op && op.dataset.agotado !== '1';
+      return;
+    }
     if (t.matches('[data-fotos]')) {
       leerFotos(t);
       return;

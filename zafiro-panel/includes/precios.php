@@ -71,36 +71,123 @@ function zp_catalogo()
     return $out;
 }
 
-/** Busca para cada renglón de la lista el producto/tamaño de la tienda que corresponde. */
+/* ---------- memoria: "este renglón de la lista es este producto de la página" ---------- */
+function zp_vinculos()
+{
+    return get_option('zp_vinculos', []) ?: [];
+}
+
+/** $pares: [clave_ficha => id del producto/tamaño, o 0 = "no está en la página"] */
+function zp_guardar_vinculos($pares)
+{
+    if (!$pares) {
+        return;
+    }
+    update_option('zp_vinculos', $pares + zp_vinculos(), false);
+}
+
+/**
+ * Qué tan parecido es un renglón de la lista a un producto de la página (0-100), o null si no puede ser
+ * (otro tamaño, tester contra normal, otra marca, otra concentración, otro número en el nombre).
+ */
+function zp_puntaje($a, $b)
+{
+    if ($a['ml'] !== $b['ml'] || $a['tester'] !== $b['tester']) {
+        return null;
+    }
+    if ($a['marca'] && $b['marca'] && $a['marca'] !== $b['marca']) {
+        return null;
+    }
+    if ($a['conc'] && $b['conc'] && $a['conc'] !== $b['conc']) {
+        return null;
+    }
+    if ($a['genero'] && $b['genero'] && $a['genero'] !== $b['genero']) {
+        return null;
+    }
+    if ($a['numeros'] !== $b['numeros'] || $a['nucleo'] === '' || $b['nucleo'] === '') {
+        return null;
+    }
+    $p = zp_parecido($a['nucleo'], $b['nucleo']);
+    if ($a['variantes'] !== $b['variantes']) {
+        $p -= 25; // "intense", "elixir", "noir"... cambian el perfume
+    }
+    // si las palabras de uno están todas en el otro ("bleu" / "bleu chanel"), es muy probable
+    $wa = explode(' ', $a['nucleo']);
+    $wb = explode(' ', $b['nucleo']);
+    if (!array_diff($wa, $wb) || !array_diff($wb, $wa)) {
+        $p = max($p, 90);
+    }
+    return $p;
+}
+
+/**
+ * Busca para cada renglón de la lista el producto/tamaño de la página que corresponde y dice qué tan seguro está:
+ *  - "seguro":  ya se confirmó antes, o el nombre es casi igual y no hay otro parecido
+ *  - "revisar": hay candidatos pero no está seguro (se escoge a mano y queda recordado)
+ *  - "nada":    no encontró nada parecido en la página
+ */
 function zp_cruzar($items)
 {
     $cat = zp_catalogo();
+    $por_id = [];
     $por_ml = [];
     foreach ($cat as $c) {
-        if (!$c['ml']) {
-            continue;
+        $por_id[$c['id']] = $c;
+        if ($c['ml']) {
+            $c['ficha'] = zp_normalizar($c['nombre'] . ' ' . $c['ml'] . 'ml');
+            $por_ml[$c['ml']][] = $c;
         }
-        $c['ficha'] = zp_normalizar($c['nombre'] . ' ' . $c['ml'] . 'ml');
-        $por_ml[$c['ml']][] = $c;
     }
+    $memoria = zp_vinculos();
     $out = [];
     foreach ($items as $it) {
         $a = zp_normalizar($it['texto']);
-        $hallado = null;
-        foreach ($por_ml[$a['ml']] ?? [] as $c) {
-            if (zp_mismo($a, $c['ficha'])) {
-                unset($c['ficha']);
-                $hallado = $c;
-                break;
+        $clave = zp_clave_ficha($a);
+        $fila = ['texto' => $it['texto'], 'costo' => $it['precio'], 'nuevo' => zp_precio_venta($it['precio']),
+                 'clave' => $clave, 'nivel' => 'nada', 'opciones' => [], 'tienda' => null, 'actual' => null, 'recordado' => false];
+
+        // 1) ya se confirmó antes
+        if (array_key_exists($clave, $memoria)) {
+            $id = (int) $memoria[$clave];
+            if ($id === 0) {
+                $fila['recordado'] = true; // se dijo que no está en la página
+                $out[] = $fila;
+                continue;
+            }
+            if (isset($por_id[$id])) {
+                $fila['nivel'] = 'seguro';
+                $fila['recordado'] = true;
+                $fila['tienda'] = $por_id[$id];
+                $fila['actual'] = $por_id[$id]['precio'];
+                $fila['opciones'] = [$por_id[$id] + ['puntaje' => 100]];
+                $out[] = $fila;
+                continue;
             }
         }
-        $out[] = [
-            'texto' => $it['texto'],
-            'costo' => $it['precio'],
-            'nuevo' => zp_precio_venta($it['precio']),
-            'tienda' => $hallado,
-            'actual' => $hallado ? $hallado['precio'] : null,
-        ];
+
+        // 2) candidatos por parecido
+        $cands = [];
+        foreach ($a['ml'] ? ($por_ml[$a['ml']] ?? []) : [] as $c) {
+            $p = zp_puntaje($a, $c['ficha']);
+            if ($p !== null && $p >= 70) {
+                unset($c['ficha']);
+                $cands[] = $c + ['puntaje' => (int) round($p)];
+            }
+        }
+        usort($cands, function ($x, $y) {
+            return $y['puntaje'] - $x['puntaje'];
+        });
+        $cands = array_slice($cands, 0, 4);
+        if ($cands) {
+            $mejor = $cands[0];
+            $segundo = $cands[1]['puntaje'] ?? 0;
+            $marca_ok = !$a['marca'] || !zp_normalizar($mejor['nombre'])['marca'] || zp_normalizar($mejor['nombre'])['marca'] === $a['marca'];
+            $fila['nivel'] = ($mejor['puntaje'] >= 92 && $mejor['puntaje'] - $segundo >= 6 && $marca_ok) ? 'seguro' : 'revisar';
+            $fila['opciones'] = $cands;
+            $fila['tienda'] = $mejor;
+            $fila['actual'] = $mejor['precio'];
+        }
+        $out[] = $fila;
     }
     return $out;
 }

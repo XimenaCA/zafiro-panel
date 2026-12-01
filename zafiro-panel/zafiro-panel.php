@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Panel Zafiro
  * Description: Panel sencillo de Zafiro Perfumería en su propia dirección (/panel): lista de precios, agregar productos, comparar proveedores y cumpleaños por Omnisend.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Zafiro Perfumería
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ZP_VERSION', '1.4.0');
+define('ZP_VERSION', '1.5.0');
 define('ZP_DIR', plugin_dir_path(__FILE__));
 define('ZP_URL', plugin_dir_url(__FILE__));
 define('ZP_CAPACIDAD', 'zp_panel');      // puede usar el panel
@@ -31,6 +31,8 @@ require_once ZP_DIR . 'includes/acciones.php';
 require_once ZP_DIR . 'includes/usuarios.php';
 require_once ZP_DIR . 'includes/alertas.php';
 require_once ZP_DIR . 'includes/actualizar.php';
+require_once ZP_DIR . 'includes/agotados.php';
+require_once ZP_DIR . 'includes/semana.php';
 
 /* ---------------- instalación ---------------- */
 register_activation_hook(__FILE__, function () {
@@ -69,6 +71,7 @@ function zp_secciones()
         'productos'  => 'Productos',
         'comparador' => 'Comparar proveedores',
         'nuevos'     => 'Productos nuevos',
+        'agotados'   => 'Agotados',
         'cumpleanos' => 'Cumpleaños',
         'ajustes'    => 'Ajustes',
     ];
@@ -108,6 +111,7 @@ add_action('template_redirect', function () {
     if ($seccion === 'nuevos') {
         zp_alertas_limpiar(); // antes del menú, para que el número del globo ya salga al día
     }
+    zp_semana_revisar_solas();
     zp_cabeza(zp_secciones()[$seccion]);
     echo '<header class="zp-barra"><a class="zp-marca" href="' . esc_url(zp_url()) . '">Zafiro · Panel</a><nav>';
     foreach (zp_secciones() as $k => $nombre) {
@@ -118,10 +122,14 @@ add_action('template_redirect', function () {
         if ($k === 'nuevos' && ($n = zp_alertas_pendientes())) {
             $globo = ' <span class="zp-globo">' . (int) $n . '</span>';
         }
+        if ($k === 'agotados' && ($n = zp_agotados_con_oferta())) {
+            $globo = ' <span class="zp-globo verde" title="Agotados que ya tiene algún proveedor">' . (int) $n . '</span>';
+        }
         printf('<a href="%s" class="%s">%s%s</a>', esc_url(zp_url($k)), $k === $seccion ? 'activo' : '', esc_html($nombre), $globo);
     }
     printf('</nav><a class="zp-salir" href="%s">Salir</a></header><main class="zp-main">', esc_url(wp_logout_url(zp_url())));
     zp_mostrar_avisos();
+    zp_aviso_semana();
     include ZP_DIR . 'vistas/' . $seccion . '.php';
     echo '</main>';
     zp_pie();

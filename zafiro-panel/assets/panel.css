@@ -57,6 +57,9 @@
 .zp-chip.verde{background:var(--verde-claro);color:#1d5733}
 .zp-chip.rojo{background:var(--rojo-claro);color:#7a2a1d}
 .zp-globo{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:#c0392b;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.zp-globo.verde{background:#2f7a4a}
+.zp-semana-aviso{border-width:2px}
+.zp-semana-aviso label{color:inherit}
 .zp-pestanas{display:flex;gap:6px;flex:0 0 auto}
 .zp-pestanas a{text-decoration:none;padding:7px 14px;border-radius:99px;border:1px solid var(--linea);background:var(--papel);font-size:14px}
 .zp-pestanas a.activo{background:var(--tinta);color:#fff;border-color:var(--tinta)}

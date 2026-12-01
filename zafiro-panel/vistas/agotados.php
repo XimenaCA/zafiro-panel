@@ -1,0 +1,47 @@
+<?php if (!defined('ABSPATH')) { exit; }
+$lista = zp_agotados_lista();
+$con_oferta = count(array_filter($lista, function ($a) { return !empty($a['ofertas']); }));
+$semana = zp_semana();
+$hecha = !empty($semana['tareas']['agotados']); ?>
+<h1>Agotados</h1>
+<p class="zp-sub">Todos los perfumes agotados de la página, desde cuándo están agotados y una nota si quieren. Quedan aquí hasta que lleguen, aunque pasen meses. Cada vez que comparan listas de proveedores, el panel revisa si alguno <b>ya lo tiene otra vez</b>.</p>
+
+<div class="zp-fila" style="margin-bottom:14px;align-items:center">
+  <div class="zp-peque"><?php echo count($lista); ?> agotados<?php echo $con_oferta ? ' · <b style="color:#1d5733">' . (int) $con_oferta . ' ya los tiene algún proveedor</b>' : ''; ?></div>
+  <input placeholder="Buscar…" class="zp-corto" data-filtrar="#zp-tabla-agotados">
+  <?php if ($hecha) : ?>
+    <span class="zp-chip verde zp-chico">✓ revisados esta semana</span>
+  <?php else : ?>
+    <?php zp_form('agotados_revisados', false, 'class="zp-chico"'); ?><button class="zp-boton chico">Ya revisé los agotados de esta semana</button></form>
+  <?php endif; ?>
+</div>
+
+<?php if (!$lista) : ?>
+  <div class="zp-caja">No hay perfumes agotados en la página.</div>
+<?php else : ?>
+  <?php foreach ($lista as $id => $a) : ?>
+    <?php zp_form('agotado_nota', false, 'id="zp-nota-' . (int) $id . '"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
+    <?php zp_form('agotado_llego', false, 'id="zp-llego-' . (int) $id . '" onsubmit="return confirm(\'¿Marcar como disponible en la página?\')"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
+  <?php endforeach; ?>
+  <div class="zp-tabla"><table id="zp-tabla-agotados">
+    <thead><tr><th>Producto</th><th>Tamaño</th><th>Agotado desde</th><th>¿Quién lo tiene?</th><th>Nota</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($lista as $id => $a) :
+        $dias = (int) floor((current_time('timestamp') - strtotime($a['desde'])) / DAY_IN_SECONDS); ?>
+      <tr>
+        <td><?php echo esc_html($a['nombre']); ?></td>
+        <td><?php echo esc_html($a['tamano'] ?: '—'); ?></td>
+        <td class="zp-peque" style="white-space:nowrap"><?php echo esc_html(mysql2date('j M Y', $a['desde'])); ?><br><?php echo $dias > 0 ? esc_html($dias . ($dias === 1 ? ' día' : ' días')) : 'hoy'; ?></td>
+        <td><?php if (!empty($a['ofertas'])) : asort($a['ofertas']); ?>
+            <?php foreach ($a['ofertas'] as $prov => $precio) : ?><span class="zp-chip verde"><?php echo esc_html($prov . ' ' . zp_pesos($precio)); ?></span> <?php endforeach; ?>
+            <div class="zp-peque">visto <?php echo esc_html(mysql2date('j M', $a['visto'])); ?></div>
+          <?php else : ?><span class="zp-peque">nadie todavía</span><?php endif; ?></td>
+        <td style="min-width:200px"><div style="display:flex;gap:6px">
+          <input name="nota" form="zp-nota-<?php echo (int) $id; ?>" value="<?php echo esc_attr($a['nota']); ?>" placeholder="Ej: llega en enero" style="min-height:34px;padding:4px 8px">
+          <button class="zp-boton claro chico" form="zp-nota-<?php echo (int) $id; ?>" style="padding:4px 10px">Guardar</button></div></td>
+        <td><button class="zp-boton chico" form="zp-llego-<?php echo (int) $id; ?>">Llegó</button></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+<?php endif; ?>

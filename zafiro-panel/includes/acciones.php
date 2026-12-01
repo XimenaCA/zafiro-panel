@@ -80,6 +80,8 @@ add_action('admin_post_zp_comparar', function () {
 
     // Productos que traen los proveedores y no están en la página
     $nuevos = zp_alertas_actualizar($grupos);
+    // ¿Algún proveedor trae otra vez un perfume agotado?
+    $volvieron = zp_agotados_revisar($grupos);
 
     zp_guardar('comparacion', [
         'fecha' => current_time('mysql'),
@@ -89,6 +91,7 @@ add_action('admin_post_zp_comparar', function () {
         'pedido' => $pedido ? zp_cuadro_pedido($pedido, $grupos, array_keys($listas)) : [],
         'pedido_total' => count($pedido),
         'nuevos' => $nuevos,
+        'volvieron' => $volvieron,
         'avisos' => $avisos,
     ]);
     zp_volver('comparador');
@@ -161,20 +164,35 @@ add_action('admin_post_zp_precios_aplicar', function () {
         zp_volver('precios');
     }
     // el navegador manda lo elegido en un solo campo (evita el límite de campos de PHP con listas largas)
-    $elegidos = [];
-    foreach ((array) json_decode(wp_unslash($_POST['cambios_json'] ?? '[]'), true) as $c) {
-        $elegidos[(int) ($c['i'] ?? -1)] = zp_numero_form($c['precio'] ?? '');
-    }
     $cambios = [];
-    foreach ($pend['filas'] as $i => $f) {
-        if (!array_key_exists($i, $elegidos) || !$f['tienda']) {
+    $recordar = [];
+    foreach ((array) json_decode(wp_unslash($_POST['cambios_json'] ?? '[]'), true) as $c) {
+        $i = (int) ($c['i'] ?? -1);
+        $f = $pend['filas'][$i] ?? null;
+        if (!$f) {
             continue;
         }
-        $cambios[] = ['id' => $f['tienda']['id'], 'precio' => $elegidos[$i] ?: $f['nuevo']];
+        $id = (int) ($c['id'] ?? 0);
+        $validos = array_map('intval', array_column($f['opciones'] ?? [], 'id'));
+        if ($id && !in_array($id, $validos, true)) {
+            continue; // solo se acepta uno de los productos que propuso el panel
+        }
+        if (!empty($f['clave'])) {
+            $recordar[$f['clave']] = $id; // 0 = "no está en la página"
+        }
+        if ($id && !empty($c['subir'])) {
+            $cambios[] = ['id' => $id, 'precio' => zp_numero_form($c['precio'] ?? '') ?: $f['nuevo']];
+        }
     }
+    zp_guardar_vinculos($recordar);
     $n = zp_aplicar_precios($cambios);
     zp_borrar('precios_pendiente');
-    zp_aviso($n === 1 ? 'Listo: 1 precio actualizado en la página.' : "Listo: $n precios actualizados en la página.");
+    if ($n && function_exists('zp_semana_marcar')) {
+        zp_semana_marcar('precios');
+    }
+    $r = count($recordar);
+    zp_aviso(($n === 1 ? 'Listo: 1 precio actualizado en la página.' : "Listo: $n precios actualizados en la página.")
+        . ($r ? " El panel recuerda $r productos para la próxima lista." : ''));
     zp_volver('precios');
 });
 
@@ -262,6 +280,7 @@ add_action('admin_post_zp_stock', function () {
         $p->set_stock_status('instock');
     }
     $p->save();
+    zp_agotado_marcar($p->get_id(), $que === 'agotado');
     $nombre = $p->get_name();
     zp_aviso($que === 'agotado' ? "$nombre quedó como agotado." : "$nombre quedó disponible.");
     zp_volver('productos', ['q' => $q]);

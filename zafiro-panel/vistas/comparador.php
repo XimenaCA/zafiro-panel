@@ -47,6 +47,10 @@ $tipos = '.xlsx,.xlsm,.csv,.pdf,.docx,.txt'; ?>
 <?php if ($res) :
     $provs = $res['proveedores']; ?>
   <?php foreach ($res['avisos'] as $a) : ?><div class="zp-aviso error"><?php echo esc_html($a); ?></div><?php endforeach; ?>
+  <?php if (!empty($res['volvieron'])) : ?>
+    <div class="zp-aviso ok"><b><?php echo (int) $res['volvieron']; ?></b> <?php echo $res['volvieron'] === 1 ? 'perfume agotado ya lo tiene' : 'perfumes agotados ya los tiene'; ?> algún proveedor otra vez.
+      <a href="<?php echo esc_url(zp_url('agotados')); ?>">Ver agotados</a></div>
+  <?php endif; ?>
   <?php if (!empty($res['nuevos'])) : ?>
     <div class="zp-aviso info">Hay <b><?php echo (int) $res['nuevos']; ?></b> <?php echo $res['nuevos'] === 1 ? 'producto nuevo' : 'productos nuevos'; ?> en estas listas que no están en la página.
       <a href="<?php echo esc_url(zp_url('nuevos')); ?>">Revisarlos</a></div>
