@@ -32,11 +32,10 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
   <div class="zp-caja">No hay perfumes agotados en la página.</div>
 <?php else : ?>
   <?php foreach ($lista as $id => $a) : ?>
-    <?php zp_form('agotado_nota', false, 'id="zp-nota-' . (int) $id . '"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
-    <?php zp_form('agotado_llego', false, 'id="zp-llego-' . (int) $id . '" onsubmit="return confirm(\'¿Marcar como disponible en la página?\')"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
+    <?php zp_form('agotado_editar', false, 'id="zp-ag-' . (int) $id . '"'); ?><input type="hidden" name="id" value="<?php echo (int) $id; ?>"></form>
   <?php endforeach; ?>
   <div class="zp-tabla"><table id="zp-tabla-agotados">
-    <thead><tr><th>Producto</th><th>Tamaño</th><th>Agotado desde</th><th>¿Quién lo tiene?</th><th>Nota</th><th></th></tr></thead>
+    <thead><tr><th>Producto</th><th>Tamaño</th><th>Agotado desde</th><th>¿Quién lo tiene?</th><th>Nota</th><th>Llegó / editar</th></tr></thead>
     <tbody>
     <?php foreach ($lista as $id => $a) :
         $dias = (int) floor((current_time('timestamp') - strtotime($a['desde'])) / DAY_IN_SECONDS); ?>
@@ -48,10 +47,18 @@ $hecha = !empty($semana['tareas']['agotados']); ?>
             <?php foreach ($a['ofertas'] as $prov => $precio) : ?><span class="zp-chip verde"><?php echo esc_html($prov . ' ' . zp_pesos($precio)); ?></span> <?php endforeach; ?>
             <div class="zp-peque">visto <?php echo esc_html(mysql2date('j M', $a['visto'])); ?></div>
           <?php else : ?><span class="zp-peque">nadie todavía</span><?php endif; ?></td>
-        <td style="min-width:200px"><div style="display:flex;gap:6px">
-          <input name="nota" form="zp-nota-<?php echo (int) $id; ?>" value="<?php echo esc_attr($a['nota']); ?>" placeholder="Ej: llega en enero" style="min-height:34px;padding:4px 8px">
-          <button class="zp-boton claro chico" form="zp-nota-<?php echo (int) $id; ?>" style="padding:4px 10px">Guardar</button></div></td>
-        <td><button class="zp-boton chico" form="zp-llego-<?php echo (int) $id; ?>">Llegó</button></td>
+        <?php $fid = 'zp-ag-' . (int) $id; ?>
+        <td style="min-width:180px"><input name="nota" form="<?php echo $fid; ?>" value="<?php echo esc_attr($a['nota']); ?>" placeholder="Ej: llega en enero" style="min-height:34px;padding:4px 8px"></td>
+        <td style="min-width:230px">
+          <div class="zp-tam" style="display:flex;gap:6px;margin:0">
+            <input name="costo" form="<?php echo $fid; ?>" inputmode="numeric" placeholder="Costo" data-sugerir style="min-height:34px;padding:4px 8px;width:95px">
+            <input name="precio[]" form="<?php echo $fid; ?>" inputmode="numeric" value="<?php echo (int) $a['precio']; ?>" title="Precio en la página" style="min-height:34px;padding:4px 8px;width:105px">
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="zp-boton chico" form="<?php echo $fid; ?>" name="hacer" value="llego" style="padding:4px 10px" onclick="return confirm('¿Publicar como disponible con este precio?')">Llegó</button>
+            <button class="zp-boton claro chico" form="<?php echo $fid; ?>" name="hacer" value="guardar" style="padding:4px 10px">Guardar</button>
+          </div>
+        </td>
       </tr>
     <?php endforeach; ?>
     </tbody>

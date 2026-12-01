@@ -151,6 +151,40 @@ add_action('admin_post_zp_agotado_agregar', function () {
     zp_volver('agotados');
 });
 
+/* Llegó (publica disponible con el precio) o Guardar (solo nota y precio) */
+add_action('admin_post_zp_agotado_editar', function () {
+    zp_verificar('agotado_editar');
+    $p = wc_get_product((int) ($_POST['id'] ?? 0));
+    if (!$p) {
+        zp_volver('agotados');
+    }
+    $info = zp_agotados_info();
+    if (isset($info[$p->get_id()])) {
+        $info[$p->get_id()]['nota'] = sanitize_text_field(wp_unslash($_POST['nota'] ?? ''));
+        zp_guardar_agotados_info($info);
+    }
+    $precio = zp_numero_form(((array) ($_POST['precio'] ?? []))[0] ?? '');
+    if (!$precio && ($costo = zp_numero_form($_POST['costo'] ?? ''))) {
+        $precio = zp_precio_venta($costo);
+    }
+    if ($precio) {
+        $p->set_regular_price((string) $precio);
+    }
+    if (($_POST['hacer'] ?? '') === 'llego') {
+        if ($p->managing_stock() && $p->get_stock_quantity() <= 0) {
+            $p->set_manage_stock(false);
+        }
+        $p->set_stock_status('instock');
+        $p->save();
+        zp_agotado_marcar($p->get_id(), false);
+        zp_aviso($p->get_name() . ' quedó disponible en la página' . ($precio ? ' a ' . zp_pesos($precio) : '') . '.');
+    } else {
+        $p->save();
+        zp_aviso('Cambios guardados.');
+    }
+    zp_volver('agotados');
+});
+
 add_action('admin_post_zp_agotado_llego', function () {
     zp_verificar('agotado_llego');
     $p = wc_get_product((int) ($_POST['id'] ?? 0));
