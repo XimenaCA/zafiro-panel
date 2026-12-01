@@ -1,0 +1,186 @@
+/* Panel Zafiro: botones de las pantallas y lectura de PDF en el navegador. */
+(function () {
+  'use strict';
+
+  const sinTildes = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const precioVenta = (c) => (c <= 500000 ? c + 30000 : c <= 1000000 ? c + 50000 : c + 100000);
+
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.matches('[data-quitar]')) {
+      const filas = document.querySelectorAll('#zp-listas .zp-proveedor');
+      if (filas.length > 1) t.closest('.zp-proveedor').remove();
+    }
+    if (t.matches('[data-agregar-lista]')) {
+      const nueva = document.getElementById('zp-molde').content.cloneNode(true);
+      document.getElementById('zp-listas').appendChild(nueva);
+      document.querySelector('#zp-listas .zp-proveedor:last-child input').focus();
+    }
+    if (t.matches('[data-otro-tam]')) {
+      const base = document.querySelector('.zp-tam');
+      const f = base.cloneNode(true);
+      f.querySelectorAll('input').forEach((i) => (i.value = ''));
+      document.getElementById('zp-tamanos').appendChild(f);
+      f.querySelector('input').focus();
+    }
+    if (t.matches('[data-quitar-tam]') && document.querySelectorAll('.zp-tam').length > 1) {
+      t.closest('.zp-tam').remove();
+    }
+    if (t.matches('[data-marcar-todo]')) {
+      document.querySelectorAll('.zp-marca-fila').forEach((c) => {
+        if (c.closest('tr').style.display !== 'none') c.checked = t.checked;
+      });
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-filtrar]')) {
+      const q = sinTildes(t.value);
+      document.querySelectorAll(t.dataset.filtrar + ' tbody tr').forEach((tr) => {
+        tr.style.display = sinTildes(tr.textContent).includes(q) ? '' : 'none';
+      });
+    }
+    if (t.matches('[data-sugerir]')) {
+      const c = parseInt(t.value.replace(/\D/g, ''), 10);
+      const p = t.closest('.zp-tam').querySelector('[name="precio[]"]');
+      if (c) p.value = precioVenta(c);
+    }
+  });
+
+  // Precios: manda lo elegido en un solo campo
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f.matches('[data-cambios]')) {
+      const cambios = [];
+      f.querySelectorAll('.zp-marca-fila:checked').forEach((c) => {
+        const i = c.dataset.i;
+        const p = f.querySelector('.zp-precio[data-i="' + i + '"]');
+        cambios.push({ i: Number(i), precio: p ? p.value : '' });
+      });
+      if (!cambios.length) {
+        e.preventDefault();
+        alert('Marca al menos un precio para subir.');
+        return;
+      }
+      if (!confirm('¿Subir ' + cambios.length + ' precios a la página?')) {
+        e.preventDefault();
+        return;
+      }
+      f.querySelector('[name="cambios_json"]').value = JSON.stringify(cambios);
+    }
+    if (f.matches('[data-pdf]') && f.dataset.leyendo === '1') {
+      e.preventDefault();
+      alert('Espera un momento: todavía estoy leyendo el PDF o las fotos.');
+    }
+  });
+
+  // PDF: el texto se saca aquí en el navegador y viaja junto con el archivo
+  let pdfjs = null;
+  async function cargarPdfjs() {
+    if (!pdfjs) {
+      pdfjs = await import(ZP.pdfjs + 'pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = ZP.pdfjs + 'pdf.worker.min.mjs';
+    }
+    return pdfjs;
+  }
+
+  async function textoDelPdf(archivo) {
+    const lib = await cargarPdfjs();
+    const doc = await lib.getDocument({ data: await archivo.arrayBuffer() }).promise;
+    const lineas = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pag = await doc.getPage(n);
+      const cont = await pag.getTextContent();
+      const filas = new Map();
+      cont.items.forEach((it) => {
+        if (!it.str.trim()) return;
+        const y = Math.round(it.transform[5] / 3) * 3;
+        if (!filas.has(y)) filas.set(y, []);
+        filas.get(y).push([it.transform[4], it.str]);
+      });
+      [...filas.keys()].sort((a, b) => b - a).forEach((y) => {
+        lineas.push(filas.get(y).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(' '));
+      });
+    }
+    return lineas.join('\n');
+  }
+
+  // Fotos de listas: se leen aquí en el navegador (Tesseract, español) y el texto va al recuadro del proveedor
+  let lector = null;
+  async function cargarLector() {
+    if (lector) return lector;
+    if (!window.Tesseract) {
+      await new Promise((ok, mal) => {
+        const s = document.createElement('script');
+        s.src = ZP.ocr + 'tesseract.min.js';
+        s.onload = ok;
+        s.onerror = () => mal(new Error('no se pudo cargar el lector de fotos'));
+        document.head.appendChild(s);
+      });
+    }
+    lector = await window.Tesseract.createWorker('spa', 1, {
+      workerPath: ZP.ocr + 'worker.min.js',
+      corePath: ZP.ocr + 'core/',
+      langPath: ZP.ocr + 'lang',
+      workerBlobURL: false,
+    });
+    return lector;
+  }
+
+  async function leerFotos(input) {
+    const caja = input.closest('.zp-proveedor').querySelector('textarea[name="texto_lista[]"]');
+    const estado = input.parentElement.querySelector('.zp-ocr-estado');
+    const form = input.closest('form');
+    const fotos = [...input.files];
+    if (!fotos.length) return;
+    form.dataset.leyendo = '1';
+    try {
+      estado.textContent = 'preparando el lector…';
+      const w = await cargarLector();
+      const partes = [];
+      for (let i = 0; i < fotos.length; i++) {
+        estado.textContent = 'leyendo foto ' + (i + 1) + ' de ' + fotos.length + '…';
+        const r = await w.recognize(fotos[i]);
+        partes.push(r.data.text.trim());
+      }
+      const texto = partes.filter(Boolean).join('\n')
+        .replace(/(\d{2,4})\s*(?:mi|m1|mI|m\||m)\b/g, '$1ml')   // "100mi", "90m" → "100ml"
+        .replace(/\n{2,}/g, '\n');
+      caja.value = (caja.value.trim() ? caja.value.trim() + '\n' : '') + texto;
+      estado.textContent = '✓ ' + fotos.length + (fotos.length === 1 ? ' foto leída' : ' fotos leídas') + '. Revisen el texto del recuadro antes de comparar.';
+      caja.focus();
+    } catch (err) {
+      estado.textContent = 'No pude leer las fotos: ' + err.message;
+    } finally {
+      form.dataset.leyendo = '0';
+      input.value = '';
+    }
+  }
+
+  document.addEventListener('change', async (e) => {
+    const t = e.target;
+    if (t.matches('[data-fotos]')) {
+      leerFotos(t);
+      return;
+    }
+    if (t.type !== 'file' || !t.closest('[data-pdf]')) return;
+    const caja = t.parentElement.querySelector('textarea[name^="texto_pdf"]');
+    if (!caja) return;
+    caja.value = '';
+    const arch = t.files[0];
+    if (!arch || !/\.pdf$/i.test(arch.name)) return;
+    const form = t.closest('form');
+    form.dataset.leyendo = '1';
+    t.insertAdjacentHTML('afterend', '<span class="zp-peque zp-leyendo"> leyendo el PDF…</span>');
+    try {
+      caja.value = await textoDelPdf(arch);
+      if (!caja.value.trim()) alert(arch.name + ' parece una foto escaneada: no tiene texto para leer.');
+    } catch (err) {
+      alert('No pude leer ' + arch.name + ': ' + err.message);
+    } finally {
+      form.dataset.leyendo = '0';
+      t.parentElement.querySelectorAll('.zp-leyendo').forEach((s) => s.remove());
+    }
+  });
+})();
