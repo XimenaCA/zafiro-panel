@@ -108,3 +108,5 @@
 .zp-ped-precio{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .zp-ped-precio label{width:120px;margin:0}
 .zp-ped-precio .zp-chip{align-self:center}
+.zp-bono{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px;align-items:start}
+.zp-bono img{width:100%;height:auto;border:1px solid var(--linea);border-radius:12px;display:block}

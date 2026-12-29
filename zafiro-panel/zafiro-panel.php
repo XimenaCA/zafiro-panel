@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Panel Zafiro
  * Description: Panel sencillo de Zafiro Perfumería en su propia dirección (/panel): lista de precios, agregar productos, comparar proveedores y cumpleaños por Omnisend.
- * Version: 2.0.0
+ * Version: 2.1.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Zafiro Perfumería
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ZP_VERSION', '2.0.0');
+define('ZP_VERSION', '2.1.0');
 define('ZP_DIR', plugin_dir_path(__FILE__));
 define('ZP_URL', plugin_dir_url(__FILE__));
 define('ZP_CAPACIDAD', 'zp_panel');      // puede usar el panel
@@ -35,6 +35,7 @@ require_once ZP_DIR . 'includes/actualizar.php';
 require_once ZP_DIR . 'includes/agotados.php';
 require_once ZP_DIR . 'includes/semana.php';
 require_once ZP_DIR . 'includes/pedidos.php';
+require_once ZP_DIR . 'includes/bonos.php';
 
 /* ---------------- instalación ---------------- */
 register_activation_hook(__FILE__, function () {
@@ -74,6 +75,7 @@ function zp_secciones()
         'comparador' => 'Comparar proveedores',
         'nuevos'     => 'Productos nuevos',
         'agotados'   => 'Agotados',
+        'bonos'      => 'Bonos de regalo',
         'cumpleanos' => 'Cumpleaños',
         'ajustes'    => 'Ajustes',
     ];
@@ -82,7 +84,7 @@ function zp_secciones()
 /** Lo que se ve en el menú. Las demás secciones están escondidas, no borradas: para volver a mostrar una, se agrega aquí. */
 function zp_menu()
 {
-    return array_merge(['pedidos', 'productos', 'cumpleanos'], zp_es_admin() ? ['ajustes'] : []);
+    return array_merge(['pedidos', 'productos', 'bonos', 'cumpleanos'], zp_es_admin() ? ['ajustes'] : []);
 }
 
 function zp_url($seccion = 'inicio', $extra = [])

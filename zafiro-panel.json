@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=2.0.0",
-  "notas": "Apartado de Pedidos, precios y agotados juntos, y menú más corto."
+  "version": "2.1.0",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=2.1.0",
+  "notas": "Bonos de regalo con tarjeta, código y saldo."
 }
