@@ -125,6 +125,49 @@ function zp_bono_whatsapp($c, $tarjeta)
     return 'https://wa.me/' . zp_whatsapp_numero($c->get_meta('_zp_tel')) . '?text=' . rawurlencode($texto);
 }
 
+/** ¿Ya le llegó el bono al cliente? [texto, color, "whatsapp" si hay que enviarlo por ahí] */
+function zp_bono_envio($c)
+{
+    switch ($c->get_meta('_zp_envio')) {
+        case 'llego': return ['Le llegó', 'verde', ''];
+        case 'whatsapp': return ['Enviado por WhatsApp', 'verde', ''];
+        case 'correo': return ['Correo enviado, confirmar si llegó', '', ''];
+        case 'fallo': return ['No le llegó: enviar por WhatsApp', 'rojo', 'whatsapp'];
+    }
+    return zp_correo_ok($c->get_meta('_zp_email')) ? ['Falta enviarlo', '', ''] : ['Enviar por WhatsApp', 'rojo', 'whatsapp'];
+}
+
+/**
+ * Manda el bono al correo. El remitente es del dominio de la tienda: si fuera un @hotmail.com o
+ * @gmail.com (como el que tiene puesto WooCommerce), Gmail lo toma como falso y no lo entrega.
+ */
+function zp_bono_correo($c)
+{
+    $img = zp_bono_tarjeta($c);
+    $html = '<p style="text-align:center"><img src="' . esc_url($img) . '" alt="Bono de regalo" style="max-width:100%;height:auto"></p>'
+        . '<p>Bono de regalo para <b>' . esc_html($c->get_meta('_zp_para')) . '</b> por <b>' . esc_html(zp_pesos($c->get_meta('_zp_bono'))) . '</b>.</p>'
+        . '<p>Código: <b style="font-size:20px">' . esc_html(zp_bono_codigo($c)) . '</b><br>Válido hasta el ' . esc_html(zp_bono_vence($c)) . '.</p>'
+        . '<p>Para usarlo, elige tu perfume en <a href="' . esc_url(home_url('/')) . '">nuestra página</a> y escribe el código como cupón al pagar. También puedes redimirlo por WhatsApp.</p>';
+    $dominio = preg_replace('/^www\./', '', (string) wp_parse_url(home_url(), PHP_URL_HOST));
+    $de = function () use ($dominio) { return 'bonos@' . $dominio; };
+    $nombre = function () { return 'Zafiro Perfumería'; };
+    $falla = '';
+    $oir = function ($e) use (&$falla) { $falla = $e->get_error_message(); };
+    $responder = get_option('woocommerce_email_from_address');
+    $m = WC()->mailer();
+    add_filter('woocommerce_email_from_address', $de, 99);
+    add_filter('woocommerce_email_from_name', $nombre, 99);
+    add_action('wp_mail_failed', $oir);
+    $ok = $m->send($c->get_meta('_zp_email'), 'Tu bono de regalo de Zafiro Perfumería', $m->wrap_message('Bono de regalo', $html),
+        "Content-Type: text/html\r\n" . (is_email($responder) ? "Reply-To: $responder\r\n" : ''));
+    remove_filter('woocommerce_email_from_address', $de, 99);
+    remove_filter('woocommerce_email_from_name', $nombre, 99);
+    remove_action('wp_mail_failed', $oir);
+    if (!$ok) {
+        throw new Exception($falla ?: 'el servidor de correo no lo aceptó');
+    }
+}
+
 /* ---------- en la página ---------- */
 add_filter('woocommerce_coupon_is_valid', function ($vale, $c) {
     if ($vale && $c->get_meta('_zp_bono')) {
@@ -194,8 +237,8 @@ add_action('admin_post_zp_bono_nuevo', function () {
         $error = 'Escriban el celular o el correo de la persona.';
     } elseif ($d['tel'] !== '' && strlen(preg_replace('/\D/', '', $d['tel'])) < 10) {
         $error = 'El celular está incompleto.';
-    } elseif ($d['email'] !== '' && !is_email($d['email'])) {
-        $error = 'El correo no está bien escrito.';
+    } elseif ($d['email'] !== '' && !zp_correo_ok($d['email'])) {
+        $error = 'El correo está mal escrito. Corríjanlo o déjenlo vacío y pongan el celular.';
     }
     if ($error) {
         set_transient('zp_bono_form_' . get_current_user_id(), $d + ['monto' => $monto], 300);
@@ -259,26 +302,43 @@ add_action('admin_post_zp_bono', function () {
         zp_bono_anotar($c, $hacer === 'desactivar' ? 'Bono desactivado' : 'Bono activado otra vez');
         $c->save();
         zp_aviso($hacer === 'desactivar' ? 'Bono desactivado. El código ya no sirve en la página.' : 'Bono activado otra vez.');
-    } elseif ($hacer === 'correo') {
-        try {
-            if (!is_email($c->get_meta('_zp_email')) || zp_bono_estado($c) !== 'activo') {
-                throw new Exception('el bono no tiene correo o ya no está activo');
-            }
-            $img = zp_bono_tarjeta($c);
-            $html = '<p style="text-align:center"><img src="' . esc_url($img) . '" alt="Bono de regalo" style="max-width:100%;height:auto"></p>'
-                . '<p>Bono de regalo para <b>' . esc_html($c->get_meta('_zp_para')) . '</b> por <b>' . esc_html(zp_pesos($c->get_meta('_zp_bono'))) . '</b>.</p>'
-                . '<p>Código: <b style="font-size:20px">' . esc_html(zp_bono_codigo($c)) . '</b><br>Válido hasta el ' . esc_html(zp_bono_vence($c)) . '.</p>'
-                . '<p>Para usarlo, elige tu perfume en <a href="' . esc_url(home_url('/')) . '">nuestra página</a> y escribe el código como cupón al pagar. También puedes redimirlo por WhatsApp.</p>';
-            $m = WC()->mailer();
-            if (!$m->send($c->get_meta('_zp_email'), 'Tu bono de regalo de Zafiro Perfumería', $m->wrap_message('Bono de regalo', $html))) {
-                throw new Exception('el servidor de correo no lo aceptó');
-            }
-            zp_bono_anotar($c, 'Enviado al correo ' . $c->get_meta('_zp_email'));
-            $c->save();
-            zp_aviso('Bono enviado al correo.');
-        } catch (Throwable $e) {
-            zp_aviso('No se pudo enviar el correo: ' . $e->getMessage(), 'error');
+    } elseif ($hacer === 'correo' || $hacer === 'whatsapp') {
+        if (zp_bono_estado($c) !== 'activo') {
+            zp_aviso('Este bono ya no está activo.', 'error');
+            zp_volver('bonos', ['id' => $c->get_id()]);
         }
+        if ($hacer === 'whatsapp') {
+            $tel = trim(sanitize_text_field(wp_unslash($_POST['tel'] ?? ''))) ?: $c->get_meta('_zp_tel');
+            if (strlen(preg_replace('/\D/', '', $tel)) < 10) {
+                zp_aviso('Escriban el celular completo para enviarlo por WhatsApp.', 'error');
+                zp_volver('bonos', ['id' => $c->get_id()]);
+            }
+            $c->update_meta_data('_zp_tel', $tel);
+            $c->update_meta_data('_zp_envio', 'whatsapp');
+            zp_bono_anotar($c, 'Enviado por WhatsApp al ' . $tel);
+            $c->save();
+            wp_redirect(zp_bono_whatsapp($c, zp_bono_tarjeta($c)));
+            exit;
+        }
+        try {
+            if (!zp_correo_ok($c->get_meta('_zp_email'))) {
+                throw new Exception('el correo está mal escrito');
+            }
+            zp_bono_correo($c);
+            $c->update_meta_data('_zp_envio', 'correo');
+            zp_bono_anotar($c, 'Enviado al correo ' . $c->get_meta('_zp_email'));
+            zp_aviso('Correo enviado. Pregúntenle al cliente si le llegó (que mire también en spam).');
+        } catch (Throwable $e) {
+            $c->update_meta_data('_zp_envio', 'fallo');
+            zp_bono_anotar($c, 'El correo no salió: ' . $e->getMessage());
+            zp_aviso('El correo no salió. Envíenlo por WhatsApp.', 'error');
+        }
+        $c->save();
+    } elseif ($hacer === 'llego' || $hacer === 'nollego') {
+        $c->update_meta_data('_zp_envio', $hacer === 'llego' ? 'llego' : 'fallo');
+        zp_bono_anotar($c, $hacer === 'llego' ? 'El cliente confirmó que le llegó' : 'Al cliente no le llegó el correo');
+        $c->save();
+        zp_aviso($hacer === 'llego' ? 'Listo, quedó anotado que le llegó.' : 'Quedó anotado. Ahora envíenlo por WhatsApp.');
     }
     zp_volver('bonos', ['id' => $c->get_id()]);
 });

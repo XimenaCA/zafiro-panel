@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=2.1.0",
-  "notas": "Bonos de regalo con tarjeta, código y saldo."
+  "version": "2.1.1",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=2.1.1",
+  "notas": "Correo del bono con remitente de la tienda y aviso para enviarlo por WhatsApp."
 }
