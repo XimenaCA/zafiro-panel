@@ -91,3 +91,20 @@
 .zp details summary{cursor:pointer;color:var(--gris);font-size:12px}
 .zp-persona{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--linea)}
 @media (max-width:782px){.zp-main{padding:20px 14px 40px}.zp-barra{gap:12px;padding:12px 14px}}
+.zp-pedido{padding:0;margin-bottom:12px}
+.zp .zp-pedido > summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;color:var(--tinta);font-size:15px;list-style:none}
+.zp-pedido > summary::-webkit-details-marker{display:none}
+.zp-pedido[open] > summary{border-bottom:1px solid var(--linea);margin-bottom:16px}
+.zp-pedido > :not(summary){margin-left:20px;margin-right:20px}
+.zp-ped-quien{flex:1;min-width:200px}
+.zp-ped-quien small{display:block;font-size:13px;color:var(--gris)}
+.zp-ped-total{min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.zp .zp-ped-items{width:calc(100% - 40px)}
+.zp-ped-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;padding:18px 0 4px}
+.zp-ped-datos h2{margin-bottom:4px}
+.zp-ped-datos p{margin:0;overflow-wrap:anywhere}
+.zp-ped-historia{padding:8px 0}
+.zp-ped-botones{display:flex;gap:10px;flex-wrap:wrap;padding:12px 0 20px}
+.zp-ped-precio{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.zp-ped-precio label{width:120px;margin:0}
+.zp-ped-precio .zp-chip{align-self:center}

@@ -1,5 +1,5 @@
 {
-  "version": "1.9.2",
-  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=1.9.2",
-  "notas": "Productos y Agotados guardan sin recargar la pagina."
+  "version": "2.0.0",
+  "zip": "https://raw.githubusercontent.com/XimenaCA/zafiro-panel/main/zafiro-panel.zip?v=2.0.0",
+  "notas": "Apartado de Pedidos, precios y agotados juntos, y menú más corto."
 }

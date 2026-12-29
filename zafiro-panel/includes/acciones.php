@@ -344,6 +344,45 @@ add_action('admin_post_zp_stock', function () {
         zp_aviso('No encontré ese producto.', 'error');
         zp_volver('productos', ['q' => $q]);
     }
+    // El precio escrito se guarda con cualquiera de los dos botones
+    $precio = zp_numero_form($_POST['precio'] ?? '');
+    $oferta = zp_numero_form($_POST['oferta'] ?? '');
+    $antes = $p->get_regular_price('edit');
+    $antes = $antes === '' ? null : (int) $antes;
+    $oferta_antes = $p->get_sale_price('edit');
+    $oferta_antes = $oferta_antes === '' ? null : (int) $oferta_antes;
+    $cambio_precio = isset($_POST['precio']) && ($precio !== $antes || $oferta !== $oferta_antes);
+    if ($cambio_precio) {
+        $error = '';
+        if (!$precio) {
+            $error = 'Escriban el precio.';
+        } elseif ($precio < 1000 || ($oferta !== null && $oferta < 1000)) {
+            $error = 'Ese precio está muy bajo. Escríbanlo completo, por ejemplo 350.000.';
+        } elseif ($oferta !== null && $oferta >= $precio) {
+            $error = 'La oferta tiene que ser menor que el precio normal.';
+        }
+        if ($error) {
+            zp_aviso($error, 'error');
+            zp_volver('productos', ['q' => $q]);
+        }
+        $p->set_regular_price((string) $precio);
+        if ($oferta !== $oferta_antes) {
+            $p->set_sale_price($oferta === null ? '' : (string) $oferta);
+            $p->set_date_on_sale_from('');
+            $p->set_date_on_sale_to('');
+        }
+    }
+    $texto_precio = $cambio_precio ? ' Precio: ' . zp_pesos($precio) . ($oferta ? ', en oferta a ' . zp_pesos($oferta) : '') . '.' : '';
+    if ($que === 'precio') {
+        if ($cambio_precio) {
+            $p->save();
+        }
+        zp_aviso($p->get_name() . ($cambio_precio ? ' guardado.' . $texto_precio : ' ya tenía ese precio.'));
+        zp_volver('productos', ['q' => $q]);
+    }
+    if (!in_array($que, ['agotado', 'disponible'], true)) {
+        zp_volver('productos', ['q' => $q]);
+    }
     if ($que === 'agotado') {
         if ($p->managing_stock()) {
             $p->set_stock_quantity(0);
@@ -358,7 +397,7 @@ add_action('admin_post_zp_stock', function () {
     $p->save();
     zp_agotado_marcar($p->get_id(), $que === 'agotado');
     $nombre = $p->get_name();
-    zp_aviso($que === 'agotado' ? "$nombre quedó como agotado." : "$nombre quedó disponible.");
+    zp_aviso($que === 'agotado' ? "$nombre quedó como agotado.$texto_precio" : "$nombre quedó disponible.$texto_precio");
     zp_volver('productos', ['q' => $q]);
 });
 

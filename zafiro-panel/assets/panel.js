@@ -157,6 +157,7 @@
     if (!f.matches('[data-ajax]')) return;
     e.preventDefault();
     const boton = e.submitter;
+    if (boton && boton.dataset.confirmar && !confirm(boton.dataset.confirmar)) return;
     const fd = new FormData(f);
     if (boton && boton.name) fd.set(boton.name, boton.value);
     fd.set('zp_ajax', '1');
@@ -180,6 +181,7 @@
     const tipo = f.dataset.ajax;
     if (tipo === 'stock' && boton) {
       const [id, que] = boton.value.split(':');
+      if (que === 'precio') return;
       const td = boton.closest('td');
       const agotado = que === 'agotado';
       td.querySelector('.zp-chip').className = 'zp-chip ' + (agotado ? 'rojo' : 'verde');
@@ -190,6 +192,18 @@
     if (tipo === 'agotado' && boton && boton.value === 'llego') {
       const tr = document.querySelector('[form="' + f.id + '"]').closest('tr');
       if (tr) tr.remove();
+    }
+    if (tipo === 'pedido') {
+      const caja = f.closest('.zp-pedido');
+      const activa = document.querySelector('.zp-pestanas a.activo');
+      if (!activa) { setTimeout(() => location.reload(), 900); return; } // buscando: se recarga para ver la etapa nueva
+      const sumar = (etapa, n) => document.querySelectorAll('[data-cuenta="' + etapa + '"]').forEach((s) => {
+        s.textContent = Math.max(0, Number(s.textContent) + n);
+        if (s.classList.contains('zp-globo')) s.style.display = s.textContent === '0' ? 'none' : '';
+      });
+      sumar(caja.dataset.etapa, -1);
+      sumar(boton.value, 1);
+      caja.remove();
     }
     if (tipo === 'agregar') {
       f.reset();

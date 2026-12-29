@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Panel Zafiro
  * Description: Panel sencillo de Zafiro Perfumería en su propia dirección (/panel): lista de precios, agregar productos, comparar proveedores y cumpleaños por Omnisend.
- * Version: 1.9.2
+ * Version: 2.0.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Zafiro Perfumería
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ZP_VERSION', '1.9.2');
+define('ZP_VERSION', '2.0.0');
 define('ZP_DIR', plugin_dir_path(__FILE__));
 define('ZP_URL', plugin_dir_url(__FILE__));
 define('ZP_CAPACIDAD', 'zp_panel');      // puede usar el panel
@@ -34,6 +34,7 @@ require_once ZP_DIR . 'includes/alertas.php';
 require_once ZP_DIR . 'includes/actualizar.php';
 require_once ZP_DIR . 'includes/agotados.php';
 require_once ZP_DIR . 'includes/semana.php';
+require_once ZP_DIR . 'includes/pedidos.php';
 
 /* ---------------- instalación ---------------- */
 register_activation_hook(__FILE__, function () {
@@ -67,15 +68,21 @@ add_filter('query_vars', function ($v) {
 function zp_secciones()
 {
     return [
-        'inicio'     => 'Inicio',
+        'pedidos'    => 'Pedidos',
+        'productos'  => 'Precios y agotados',
         'precios'    => 'Precios',
-        'productos'  => 'Productos',
         'comparador' => 'Comparar proveedores',
         'nuevos'     => 'Productos nuevos',
         'agotados'   => 'Agotados',
         'cumpleanos' => 'Cumpleaños',
         'ajustes'    => 'Ajustes',
     ];
+}
+
+/** Lo que se ve en el menú. Las demás secciones están escondidas, no borradas: para volver a mostrar una, se agrega aquí. */
+function zp_menu()
+{
+    return array_merge(['pedidos', 'productos', 'cumpleanos'], zp_es_admin() ? ['ajustes'] : []);
 }
 
 function zp_url($seccion = 'inicio', $extra = [])
@@ -105,32 +112,22 @@ add_action('template_redirect', function () {
         zp_pantalla_entrar();
         exit;
     }
-    $seccion = isset($_GET['seccion']) ? sanitize_key($_GET['seccion']) : 'inicio';
-    if (!isset(zp_secciones()[$seccion]) || ($seccion === 'ajustes' && !zp_es_admin())) {
-        $seccion = 'inicio';
+    $seccion = isset($_GET['seccion']) ? sanitize_key($_GET['seccion']) : 'pedidos';
+    if (!in_array($seccion, zp_menu(), true)) {
+        $seccion = 'pedidos';
     }
-    if ($seccion === 'nuevos') {
-        zp_alertas_limpiar(); // antes del menú, para que el número del globo ya salga al día
-    }
-    zp_semana_revisar_solas();
     zp_cabeza(zp_secciones()[$seccion]);
     echo '<header class="zp-barra"><a class="zp-marca" href="' . esc_url(zp_url()) . '">Zafiro · Panel</a><nav>';
-    foreach (zp_secciones() as $k => $nombre) {
-        if ($k === 'inicio' || ($k === 'ajustes' && !zp_es_admin())) {
-            continue;
-        }
+    foreach (zp_menu() as $k) {
+        $nombre = zp_secciones()[$k];
         $globo = '';
-        if ($k === 'nuevos' && ($n = zp_alertas_pendientes())) {
-            $globo = ' <span class="zp-globo">' . (int) $n . '</span>';
-        }
-        if ($k === 'agotados' && ($n = zp_agotados_con_oferta())) {
-            $globo = ' <span class="zp-globo verde" title="Agotados que ya tiene algún proveedor">' . (int) $n . '</span>';
+        if ($k === 'pedidos' && ($n = count(zp_pedidos_abiertos()['nuevo']))) {
+            $globo = ' <span class="zp-globo" title="Pedidos nuevos" data-cuenta="nuevo">' . (int) $n . '</span>';
         }
         printf('<a href="%s" class="%s">%s%s</a>', esc_url(zp_url($k)), $k === $seccion ? 'activo' : '', esc_html($nombre), $globo);
     }
     printf('</nav><a class="zp-salir" href="%s">Salir</a></header><main class="zp-main">', esc_url(wp_logout_url(zp_url())));
     zp_mostrar_avisos();
-    zp_aviso_semana();
     include ZP_DIR . 'vistas/' . $seccion . '.php';
     echo '</main>';
     zp_pie();
